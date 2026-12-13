@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chanceOf, chancingBases, chancingRule, dropSource, topUnique, uniquesByBase } from './chancing'
 import { DEFAULT_CONFIG, UNIQUE_TIERS } from './defaults'
-import { normalizeConfig } from './store'
+import { availableLeague, normalizeConfig } from './store'
 import { BASE_CLASSES, baseTradeQuery, baseTradeUrl, describeRule, EMPTY_RULE, GEAR_CLASSES, moveItem, RULE_TEMPLATES, topBases, wikiUrl } from './bases'
 import { baseOffers, exceptionalBases, exceptionalRules, withExceptionalRules } from './exceptional'
 import { applyPreset, recombinatorRules, restRules, RULE_PRESETS } from './presets'
@@ -984,5 +984,50 @@ describe('старые настройки', () => {
     expect(thresholds.S).toEqual({ value: 50, currency: 'chaos' })
     expect(thresholds.A).toEqual({ value: 5, currency: 'chaos' })
     expect(thresholds.B).toEqual(DEFAULT_CONFIG.thresholds.B)
+  })
+})
+
+describe('совместимость с Conquerors of Wraeclast (1.0)', () => {
+  it('переносит правила щитов и переименованные базы, не расширяя правила удалённых баз', () => {
+    const rule = { ...EMPTY_RULE, id: 'legacy', name: 'Сохранённое правило' }
+    const config = normalizeConfig({ baseRules: [
+      { ...rule, classes: ['Shields'] },
+      { ...rule, classes: ['Helmets'], bases: ['Armoured Cap'] },
+      { ...rule, classes: ['Boots'], bases: ['Steeltoe Boots'], action: 'hide' },
+    ] })
+    const [shields, renamed, removed] = config.baseRules
+    expect(shields.classes).toEqual(['Crest Shields', 'Targes', 'Tower Shields'])
+    expect(renamed.bases).toEqual(['Plumed Cap'])
+    expect(removed.enabled).toBe(false)
+    expect(baseRuleBlock(removed, 2, config.tiers)).toBeNull()
+    const output = generateFilter(snapshot([]), config)
+    expect(output).toContain('Class == "Crest Shields" "Targes" "Tower Shields"')
+    expect(output).toContain('BaseType == "Plumed Cap"')
+    expect(output).not.toContain('"Shields"')
+    expect(output).not.toContain('"Steeltoe Boots"')
+  })
+
+  it('включает новые классы и печатает настоящие имена валюты и ключей', () => {
+    const output = generateFilter(snapshot([
+      item('Crimson Iron', null, 'forgemarks'),
+      item("Sevira's First Signet", null, 'fragments'),
+    ]), DEFAULT_CONFIG)
+    for (const name of ['Daggers', 'One Hand Swords', 'Two Hand Swords', 'Traps']) {
+      expect(GEAR_CLASSES).toContain(name)
+      expect(output).toContain(`"${name}"`)
+    }
+    expect(output).toContain('Show # Forgemarks & Bloodmarks / C\n    BaseType == "Crimson Iron"')
+    expect(output).toContain(`Show # Fragments / C\n    BaseType == "Sevira's First Signet"`)
+    expect(output).toContain('"Coin" "Pinnacle Keys"')
+  })
+
+  it('заменяет недоступную сохранённую лигу, но не сбрасывает действующий выбор', () => {
+    const leagues = [
+      { name: 'Conquerors of Wraeclast', hardcore: false },
+      { name: 'Standard', hardcore: false },
+    ]
+    expect(availableLeague('Standard', leagues)).toBe('Standard')
+    expect(availableLeague('Return of the Ancients', leagues)).toBe('Conquerors of Wraeclast')
+    expect(availableLeague(null, [])).toBeNull()
   })
 })

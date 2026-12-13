@@ -13,6 +13,7 @@ export type SectionId =
   | 'soulcores'
   | 'idols'
   | 'verisium'
+  | 'forgemarks'
   | 'lineage'
   | 'gems'
   | 'tablets'

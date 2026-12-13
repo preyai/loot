@@ -5,6 +5,7 @@ import { readData, storedResource, writeData } from './storage'
 
 export const API = 'https://poe.ninja/poe2/api'
 const ICON_HOST = 'https://web.poecdn.com'
+const iconUrl = (image?: string) => !image ? '' : /^https?:\/\//i.test(image) ? image : ICON_HOST + image
 export const HEADERS = { 'User-Agent': 'exile-filter/0.1 (+https://exile-filter.com)', Accept: 'application/json' }
 // poe.ninja сам кэширует ответы на 30 минут, чаще спрашивать бессмысленно.
 const TTL_MS = 30 * 60 * 1000
@@ -116,7 +117,7 @@ export function groupUniques(lines: NonNullable<UniqueOverview['lines']>, sectio
   })
 }
 
-function exchangeItems(overview: ExchangeOverview, section: SectionId, seen: Set<string>): MarketItem[] {
+export function exchangeItems(overview: ExchangeOverview, section: SectionId, seen: Set<string>): MarketItem[] {
   const prices = new Map((overview.lines ?? []).map((l) => [l.id, l.primaryValue]))
   const items: MarketItem[] = []
   for (const it of overview.items ?? []) {
@@ -124,7 +125,7 @@ function exchangeItems(overview: ExchangeOverview, section: SectionId, seen: Set
     if (seen.has(it.name)) continue
     seen.add(it.name)
     // У новинок лиги poe.ninja картинку не отдаёт: оставляем пусто, недостающие иконки добирает fillMissingIcons.
-    items.push({ name: it.name, icon: it.image ? ICON_HOST + it.image : '', section, divine: prices.get(it.id) ?? null })
+    items.push({ name: it.name, icon: iconUrl(it.image), section, divine: prices.get(it.id) ?? null })
   }
   return items
 }
@@ -156,7 +157,7 @@ const exchangeCatalog = storedResource<ExchangeCatalog>('catalog', CATALOG_TTL_M
     // «sep» — разделители списка: заголовки подгрупп и пустые строки, а не предметы.
     groups[group.id] = group.entries
       .filter((e) => e.id !== 'sep' && e.text)
-      .map((e) => ({ name: e.text, icon: e.image ? ICON_HOST + e.image : '' }))
+      .map((e) => ({ name: e.text, icon: iconUrl(e.image) }))
   }
   return { fetchedAt: new Date().toISOString(), groups }
 })
@@ -261,9 +262,9 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
 
   // Предметы без цены — после всех разделов с ценами: если poe.ninja отнёс предмет к другому разделу, он там и останется.
   for (const section of SECTIONS) {
-    if (failed.includes(section.id) || !section.trade) continue
+    if (!section.trade) continue
     if (catalog) items.push(...catalogItems(catalog, section, seen))
-    else if (section.ninja.length === 0) failed.push(section.id)
+    else if (section.ninja.length === 0 && !failed.includes(section.id)) failed.push(section.id)
   }
   // Обычные предметы (не уники и не плитки) — по ценам poe2scout, если они там есть.
   if (scout) {

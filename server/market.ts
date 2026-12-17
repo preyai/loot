@@ -1,3 +1,4 @@
+import { normalizeMarketItems, oldMarketName } from '../src/marketItems'
 import { SECTIONS, type Section } from '../src/sections'
 import type { League, MarketItem, MarketSnapshot, ModLine, SectionId, UniqueInfo } from '../src/types'
 import { scoutPrice, scoutPrices } from './scout'
@@ -266,12 +267,15 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
     if (catalog) items.push(...catalogItems(catalog, section, seen))
     else if (section.ninja.length === 0 && !failed.includes(section.id)) failed.push(section.id)
   }
+  const normalizedItems = normalizeMarketItems(items)
   // Обычные предметы (не уники и не плитки) — по ценам poe2scout, если они там есть.
   if (scout) {
     const priced = new Set(SECTIONS.filter((s) => !s.unique && !s.bases).map((s) => s.id))
-    for (const item of items) {
+    for (const item of normalizedItems) {
       if (!priced.has(item.section)) continue
+      const oldName = oldMarketName(item.name)
       const price = scoutPrice(scout, item.name, item.divine)
+        ?? (oldName ? scoutPrice(scout, oldName, item.divine) : null)
       if (price === null) continue
       item.divine = price
       item.priceSource = 'poe2scout'
@@ -279,14 +283,18 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
     // Курс тоже с poe2scout: иначе его цены в exalted/chaos пересчитывались бы по чужому курсу.
     rates = scout.rates
   }
-  await fillMissingIcons(items)
+  await fillMissingIcons(normalizedItems)
 
   const sources = scout ? ['poe2scout', 'poe.ninja'] : ['poe.ninja']
-  return { league, fetchedAt: new Date().toISOString(), rates, sources, items, failed }
+  return { league, fetchedAt: new Date().toISOString(), rates, sources, items: normalizedItems, failed }
 }
 
 /** Снимки цен по лигам: хранятся на диске и обновляются не чаще раза в TTL. */
 // «v2» в имени: в снимках появились свойства уников, старые файлы под новый формат не годятся.
 export const snapshots = storedResource('market-v2', TTL_MS, loadSnapshot)
 
-export const getSnapshot = (league: string) => snapshots.get(league)
+export async function getSnapshot(league: string): Promise<MarketSnapshot> {
+  const snapshot = await snapshots.get(league)
+  // Свежий каталог не обязателен для исправления уже сохранённого снимка.
+  return { ...snapshot, items: normalizeMarketItems(snapshot.items) }
+}

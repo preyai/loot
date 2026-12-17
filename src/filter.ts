@@ -1,5 +1,6 @@
 import { BASE_CLASSES, GEAR_CLASSES, ruleStyle } from './bases'
 import { SECTIONS } from './sections'
+import { normalizeMarketItems } from './marketItems'
 import { autoTier, itemDisplay, itemKey, sectionTierStyle } from './tiering'
 import { isUnhideable } from './unhideable'
 import { EXTRA_GROUPS, extraKey } from './extras'
@@ -288,6 +289,7 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 }
 
 export function generateFilter(snapshot: MarketSnapshot, config: Config): string {
+  const marketItems = normalizeMarketItems(snapshot.items)
   const out: string[] = [
     '#' + '='.repeat(70),
     '# Exile Filter — https://exile-filter.com',
@@ -302,7 +304,7 @@ export function generateFilter(snapshot: MarketSnapshot, config: Config): string
       // Выключенный раздел — неприметно, как «всё остальное». Без этого блока его предметы
       // поймала бы ловушка неизвестной валюты и выделила как новинку.
       if (!section.unique && catchesUnknown(config)) {
-        const items = snapshot.items.filter((item) => item.section === section.id)
+        const items = marketItems.filter((item) => item.section === section.id)
         for (const conditions of matchConditions(items)) {
           out.push(block('Show', `${section.label} / disabled`, [...conditions, ...styleLines(REST_STYLES.other)]))
         }
@@ -315,7 +317,7 @@ export function generateFilter(snapshot: MarketSnapshot, config: Config): string
     const hidden: MarketItem[] = []
     const custom: MarketItem[] = []
     const customStacks: { item: MarketItem; stackSize: number }[] = []
-    for (const item of snapshot.items) {
+    for (const item of marketItems) {
       if (item.section !== section.id) continue
       const display = itemDisplay(item, config, snapshot.rates)
       if (display.kind === 'show' && display.custom) {

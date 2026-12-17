@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { migrateBaseRule } from './bases'
 import { DEFAULT_CONFIG } from './defaults'
+import { migrateMarketPreferences } from './marketItems'
 import { detectLanguage, LANGUAGES } from './i18n'
 import type { BasePopularity, Config, ExceptionalScan, League, MarketSnapshot, Threshold, ThresholdTier } from './types'
 
@@ -33,7 +34,9 @@ export function normalizeConfig(stored: Partial<Config>): Config {
       sizes: { ...DEFAULT_CONFIG.gold.sizes, ...stored.gold?.sizes },
       styles: { ...DEFAULT_CONFIG.gold.styles, ...stored.gold?.styles },
     },
-    itemStacks: { ...stored.itemStacks },
+    overrides: migrateMarketPreferences(stored.overrides),
+    itemStyles: migrateMarketPreferences(stored.itemStyles),
+    itemStacks: migrateMarketPreferences(stored.itemStacks),
     sectionThresholds: { ...stored.sectionThresholds },
     baseRules: (stored.baseRules ?? []).map(migrateBaseRule),
   }

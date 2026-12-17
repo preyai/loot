@@ -25,6 +25,7 @@ export interface Section {
 
 export const SECTIONS: Section[] = [
   { id: 'currency', label: 'Currency', ninja: ['Currency'], trade: ['Currency'] },
+  { id: 'forgemarks', label: 'Forgemarks & Bloodmarks', ninja: ['Forgemarks'], trade: ['Forgemarks'] },
   { id: 'fragments', label: 'Fragments', ninja: ['Fragments'], trade: ['Fragments'] },
   { id: 'ritual', label: 'Ritual', ninja: ['Ritual'], trade: ['Ritual'] },
   { id: 'delirium', label: 'Delirium', ninja: ['Delirium'], trade: ['Delirium'] },

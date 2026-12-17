@@ -8,9 +8,9 @@ type Draft = Omit<BaseRule, 'id'>
 const known = (names: string[]) => names.filter((n) => BASE_CLASSES.some((c) => c.name === n))
 
 // У этих классов обычно два гнезда, у остальных одно — больше бывает только у исключительных вещей.
-const TWO_SOCKET_CLASSES = known(['Body Armours', 'Bows', 'Crossbows', 'Quarterstaves', 'Staves', 'Talismans', 'Two Hand Maces'])
+const TWO_SOCKET_CLASSES = known(['Body Armours', 'Bows', 'Crossbows', 'Quarterstaves', 'Staves', 'Talismans', 'Two Hand Maces', 'Two Hand Swords'])
 const ONE_SOCKET_CLASSES = known([
-  'Boots', 'Bucklers', 'Foci', 'Gloves', 'Helmets', 'One Hand Maces', 'Sceptres', 'Shields', 'Spears', 'Wands',
+  'Boots', 'Bucklers', 'Foci', 'Gloves', 'Helmets', 'One Hand Maces', 'One Hand Swords', 'Daggers', 'Sceptres', 'Tower Shields', 'Crest Shields', 'Targes', 'Spears', 'Wands',
 ])
 const JEWELLERY = classNames('jewellery')
 const FLASKS = classNames('flasks')

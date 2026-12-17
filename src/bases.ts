@@ -106,6 +106,27 @@ export function topBases(classes: string[]): string[] {
   })
 }
 
+const SHIELD_CLASSES = ['Tower Shields', 'Crest Shields', 'Targes']
+
+// Имена баз из таблицы переименований GGG для 1.0. Удалённую базу не подменяем случайной.
+const RENAMED_BASES = new Map([
+  ['Ancient Greatblade', 'Chieftain Sword'],
+  ['Armoured Cap', 'Plumed Cap'],
+  ['Armoured Vest', 'Adorned Coat'],
+  ['Plated Raiment', "Scholar's Raiment"],
+  ['Sword Spear', 'Bladed Spear'],
+  ['Wyrm Quarterstaff', 'Aeonic Quarterstaff'],
+])
+
+/** Переносит сохранённое правило на текущий справочник, не расширяя выбор удалённых баз на весь класс. */
+export function migrateBaseRule(saved: BaseRule): BaseRule {
+  const rule = { ...EMPTY_RULE, ...saved }
+  const bases = [...new Set(rule.bases.map((name) => RENAMED_BASES.get(name) ?? name).filter((name) => BASE_BY_NAME.has(name)))]
+  const selected = new Set(rule.classes.flatMap((name) => name === 'Shields' ? SHIELD_CLASSES : [name]))
+  const classes = rule.bases.length ? classesOf(bases) : BASE_CLASSES.filter((c) => selected.has(c.name)).map((c) => c.name)
+  return { ...rule, classes, bases, enabled: rule.enabled && classes.length > 0 }
+}
+
 /** Оформление правила: своё, если оно задано, иначе — тира, на который правило ссылается. */
 export const ruleStyle = (rule: BaseRule, tiers: Record<TierId, TierStyle>): TierStyle => rule.style ?? tiers[rule.tier]
 

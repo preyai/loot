@@ -83,7 +83,7 @@ export const EXTRA_GROUPS: ExtraGroup[] = [
   {
     // Последней: ловит валюту и прочее, чего нет ни в одном разделе (новинки лиги), — поэтому громко.
     id: 'unknown',
-    rules: [{ id: 'currency', tier: 'B', blocks: [['Class == "Stackable Currency" "Incubators" "Omen" "Augment"']] }],
+    rules: [{ id: 'currency', tier: 'B', blocks: [['Class == "Stackable Currency" "Incubators" "Omen" "Augment" "Coin" "Pinnacle Keys"']] }],
   },
 ]
 

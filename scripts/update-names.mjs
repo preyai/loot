@@ -50,7 +50,7 @@ const catalog = JSON.parse(await readFile(new URL('../src/data/bases.json', impo
 const NINJA = 'https://poe.ninja/poe2/api'
 const EXCHANGE_TYPES = [
   'Currency', 'Fragments', 'Ritual', 'Delirium', 'Abyss', 'Breach', 'Expedition',
-  'Essences', 'Runes', 'SoulCores', 'Idols', 'LineageSupportGems', 'UncutGems', 'Verisium',
+  'Essences', 'Runes', 'SoulCores', 'Idols', 'LineageSupportGems', 'UncutGems', 'Verisium', 'Forgemarks',
 ]
 // Не уники из раздела предметов: в справочнике валют трейда их нет, название — базовый тип.
 const BASE_TYPES = ['PrecursorTablets']

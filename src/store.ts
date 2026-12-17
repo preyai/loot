@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { EMPTY_RULE } from './bases'
+import { migrateBaseRule } from './bases'
 import { DEFAULT_CONFIG } from './defaults'
+import { migrateMarketPreferences } from './marketItems'
 import { detectLanguage, LANGUAGES } from './i18n'
 import type { BasePopularity, Config, ExceptionalScan, League, MarketSnapshot, Threshold, ThresholdTier } from './types'
 
@@ -33,9 +34,11 @@ export function normalizeConfig(stored: Partial<Config>): Config {
       sizes: { ...DEFAULT_CONFIG.gold.sizes, ...stored.gold?.sizes },
       styles: { ...DEFAULT_CONFIG.gold.styles, ...stored.gold?.styles },
     },
-    itemStacks: { ...stored.itemStacks },
+    overrides: migrateMarketPreferences(stored.overrides),
+    itemStyles: migrateMarketPreferences(stored.itemStyles),
+    itemStacks: migrateMarketPreferences(stored.itemStacks),
     sectionThresholds: { ...stored.sectionThresholds },
-    baseRules: (stored.baseRules ?? []).map((rule) => ({ ...EMPTY_RULE, ...rule })),
+    baseRules: (stored.baseRules ?? []).map(migrateBaseRule),
   }
 }
 
@@ -128,6 +131,10 @@ export interface Market {
   retry: () => void
 }
 
+export function availableLeague(league: string | null, leagues: League[]): string | null {
+  return leagues.some(({ name }) => name === league) ? league : leagues[0]?.name ?? null
+}
+
 export function useMarket(league: string | null, onDefaultLeague: (name: string) => void): Market {
   const [leagues, setLeagues] = useState<League[]>([])
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null)
@@ -140,7 +147,9 @@ export function useMarket(league: string | null, onDefaultLeague: (name: string)
     api<League[]>('/api/leagues')
       .then((list) => {
         setLeagues(list)
-        if (!league && list.length) onDefaultLeague(list[0].name)
+        const selected = availableLeague(league, list)
+        if (selected && selected !== league) onDefaultLeague(selected)
+        else if (!selected) setLoading(false)
       })
       .catch((e: Error) => {
         setError(e.message)
@@ -149,7 +158,7 @@ export function useMarket(league: string | null, onDefaultLeague: (name: string)
   }, [])
 
   useEffect(() => {
-    if (!league) return
+    if (!league || !leagues.some(({ name }) => name === league)) return
     // Ответ на устаревший запрос (лигу успели сменить) не должен перетереть свежий.
     let stale = false
     setLoading(true)
@@ -161,7 +170,7 @@ export function useMarket(league: string | null, onDefaultLeague: (name: string)
     return () => {
       stale = true
     }
-  }, [league, attempt])
+  }, [league, attempt, leagues])
 
   return {
     leagues,

@@ -13,12 +13,9 @@ const SKIPPED_CLASSES = new Set([
   'FishingRod',
   // Классы оружия, которыми в игре пока нельзя пользоваться: на poe.ninja нет ни одного персонажа с таким оружием.
   // Когда класс выпустят, строку отсюда нужно убрать.
-  'Dagger',
   'Flail',
   'One Hand Axe',
-  'One Hand Sword',
   'Two Hand Axe',
-  'Two Hand Sword',
 ])
 
 const load = async (file) => {
@@ -29,7 +26,7 @@ const load = async (file) => {
 
 const [items, itemClasses] = await Promise.all([load('base_items.min.json'), load('item_classes.min.json')])
 
-// В игровых данных есть базы, которые ещё не выпадают: целые классы вроде мечей и кинжалов и отдельные заготовки.
+// В игровых данных есть базы, которые ещё не выпадают: отдельные заготовки.
 // Выпущенными считаем те, что знает официальный трейд.
 const tradeRes = await fetch('https://www.pathofexile.com/api/trade2/data/items', {
   headers: { 'User-Agent': 'exile-filter/0.1 (+https://exile-filter.com)' },

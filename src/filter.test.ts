@@ -314,7 +314,7 @@ describe('правила баз', () => {
     expect(boots).toContain('Class == "Boots"')
     expect(boots).toContain('Rarity <= Rare')
     expect(boots).toContain('Corrupted False\n    Mirrored False\n    Identified True\n    HasExplicitMod >=1 "Hellion\'s"')
-    expect(boots).toContain('SetBackgroundColor 47 0 74 255')
+    expect(boots).toContain('SetBackgroundColor 49 28 70 255')
     expect(boots).toContain('MinimapIcon 0 Blue Diamond')
     expect(describeRule({ ...rules[0], id: 'r' }, t)).toContain("опознанные · свойства (1+): Hellion's")
     // Несколько свойств и «хотя бы 2 из них».
@@ -944,14 +944,14 @@ describe('оформление правил наборов', () => {
     }
   })
 
-  it('исключительные — как у NeverSink: красное с оранжевым лучом и бирюзовое с синим', () => {
+  it('исключительные: янтарная и бирюзовая палитры с различимыми лучами', () => {
     const balanced = RULE_PRESETS.find((p) => p.id === 'balanced')!.make(null, t)
     const sockets3 = baseRuleBlock({ ...balanced.find((r) => r.name === t('rule.sockets3'))!, id: '1' }, 0, DEFAULT_CONFIG.tiers)!
-    expect(sockets3).toContain('SetTextColor 240 0 0 255\n    SetBorderColor 240 0 0 255\n    SetBackgroundColor 70 0 20 255')
+    expect(sockets3).toContain('SetTextColor 255 227 181 255\n    SetBorderColor 239 159 78 255\n    SetBackgroundColor 69 37 24 255')
     expect(sockets3).toContain('PlayEffect Orange\n    MinimapIcon 0 Orange Pentagon')
     const sockets2 = baseRuleBlock({ ...balanced.find((r) => r.name === t('rule.sockets2'))!, id: '2' }, 1, DEFAULT_CONFIG.tiers)!
-    expect(sockets2).toContain('SetTextColor 0 240 190 255')
-    expect(chancingRule(['Utility Belt'], '10 div', t).style?.text).toEqual({ r: 125, g: 255, b: 89, a: 255 })
+    expect(sockets2).toContain('SetTextColor 180 246 232 255')
+    expect(chancingRule(['Utility Belt'], '10 div', t).style?.text).toEqual({ r: 225, g: 251, b: 188, a: 255 })
   })
 })
 

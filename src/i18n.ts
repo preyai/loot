@@ -333,6 +333,7 @@ const ru = {
   'rules.presetsFrozen': 'Списки популярных баз фиксируются в момент применения; чтобы обновить их, примените набор заново.',
   'rules.add': 'Добавить отдельное правило',
   'rules.popularityLoading': 'Загрузка популярности баз с poe.ninja…',
+  'rules.popularityUnavailable': "Данные о популярности баз временно недоступны. Можно выбрать «Топовые базы» из каталога.",
   'rules.popularityError': 'Популярность баз недоступна: {error}',
   'rules.popularityNote':
     'Популярность баз — по {n} персонажам из рейтинга poe.ninja: доля тех, у кого редкий предмет слота сделан на этой базе. Популярной считается база с долей от {share}%.',
@@ -980,6 +981,7 @@ const en: Dictionary = {
   'rules.presetsFrozen': 'Lists of popular bases are fixed when the preset is applied; apply it again to refresh them.',
   'rules.add': 'Add a single rule',
   'rules.popularityLoading': 'Loading base popularity from poe.ninja…',
+  'rules.popularityUnavailable': "Base popularity data is temporarily unavailable. You can still select Top Bases from the catalogue.",
   'rules.popularityError': 'Base popularity is unavailable: {error}',
   'rules.popularityNote':
     'Base popularity is based on {n} characters from the poe.ninja ladder: the share of those whose rare item in the slot is on this base. A base counts as popular from a {share}% share.',

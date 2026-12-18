@@ -1,3 +1,4 @@
+import { BASE_POPULARITY_ENABLED } from './popularityAvailability'
 import { useEffect, useState } from 'react'
 import { migrateBaseRule } from './bases'
 import { DEFAULT_CONFIG } from './defaults'
@@ -91,7 +92,7 @@ export interface Popularity {
 export function usePopularity(league: string | null): Popularity {
   const [state, setState] = useState<Popularity>({ data: null, loading: false, error: null })
   useEffect(() => {
-    if (!league) return
+    if (!BASE_POPULARITY_ENABLED || !league) return
     let stale = false
     setState({ data: null, loading: true, error: null })
     api<BasePopularity>(`/api/popularity?league=${encodeURIComponent(league)}`)

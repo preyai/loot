@@ -298,6 +298,7 @@ export const pt: Dictionary = {
   'rules.presetsFrozen': 'As listas de bases populares são fixadas ao aplicar a predefinição; aplique de novo para atualizá-las.',
   'rules.add': 'Adicionar uma regra',
   'rules.popularityLoading': 'Carregando a popularidade das bases do poe.ninja…',
+  'rules.popularityUnavailable': "Os dados de popularidade das bases estão temporariamente indisponíveis. Você ainda pode selecionar as melhores bases do catálogo.",
   'rules.popularityError': 'Popularidade das bases indisponível: {error}',
   'rules.popularityNote':
     'A popularidade se baseia em {n} personagens do ranking do poe.ninja: a parcela dos que usam nesse espaço um item raro sobre esta base. Uma base é considerada popular a partir de {share}%.',

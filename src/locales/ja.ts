@@ -298,6 +298,7 @@ export const ja: Dictionary = {
   'rules.presetsFrozen': '人気ベースのリストはプリセット適用時に固定されます。更新するにはもう一度適用してください。',
   'rules.add': 'ルールを 1 つ追加',
   'rules.popularityLoading': 'poe.ninja からベースの人気度を読み込み中…',
+  'rules.popularityUnavailable': "ベースの人気度データは一時的に利用できません。カタログの上位ベースは引き続き選べます。",
   'rules.popularityError': 'ベースの人気度を取得できません: {error}',
   'rules.popularityNote':
     '人気度は poe.ninja ランキングの {n} キャラクターに基づきます: そのスロットのレアアイテムがこのベースである割合です。{share}% 以上で人気のベースとみなします。',

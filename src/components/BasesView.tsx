@@ -1,3 +1,4 @@
+import { BASE_POPULARITY_ENABLED } from '../popularityAvailability'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   baseIconUrl,
@@ -144,22 +145,26 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
         <button onClick={() => onChange(classes.flatMap((c) => c.bases.filter((b) => b.drop >= minDrop).map((b) => b.name)))}>
           {t('rules.pickByDrop')}
         </button>
-        <label className="check">
-          {t('rules.minShare')}
-          <input
-            type="number"
-            min={0}
-            max={100}
-            step="any"
-            disabled={!shares}
-            value={minShare}
-            onChange={(e) => setMinShare(Number(e.target.value))}
-          />
-          %
-        </label>
-        <button disabled={!shares} onClick={() => shares && onChange(popularBases(rule.classes, shares, minShare / 100))}>
-          {t('rules.pickPopular')}
-        </button>
+        {BASE_POPULARITY_ENABLED && (
+          <>
+            <label className="check">
+              {t('rules.minShare')}
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                disabled={!shares}
+                value={minShare}
+                onChange={(e) => setMinShare(Number(e.target.value))}
+              />
+              %
+            </label>
+            <button disabled={!shares} onClick={() => shares && onChange(popularBases(rule.classes, shares, minShare / 100))}>
+              {t('rules.pickPopular')}
+            </button>
+          </>
+        )}
         <button disabled={rule.bases.length === 0} onClick={() => onChange([])}>
           {t('rules.allBases')}
         </button>
@@ -692,7 +697,7 @@ export function BasesView({ config, update, snapshot }: Props) {
         <h2>{t('rules.presets')}</h2>
         <p className="note">
           {t('rules.presetsNote')}
-          {!shares && !popularity.loading && ` ${t('rules.noPopularity')}`}
+          {BASE_POPULARITY_ENABLED && !shares && !popularity.loading && ` ${t('rules.noPopularity')}`}
         </p>
         <div className="presets">
           {RULE_PRESETS.map((preset) => (
@@ -721,9 +726,11 @@ export function BasesView({ config, update, snapshot }: Props) {
       <section className="panel">
         <h2>{t('rules.add')}</h2>
         <div className="actions">
-          <button disabled={!shares} onClick={() => shares && addRule(popularRule(shares, t))}>
-            {t('template.popular')}
-          </button>
+          {BASE_POPULARITY_ENABLED && (
+            <button disabled={!shares} onClick={() => shares && addRule(popularRule(shares, t))}>
+              {t('template.popular')}
+            </button>
+          )}
           <button disabled={!chancing} onClick={() => chancing && addRule(chancing)}>
             {t('template.chancing')}
           </button>
@@ -737,6 +744,7 @@ export function BasesView({ config, update, snapshot }: Props) {
           ))}
         </div>
         <p className="note">
+          {!BASE_POPULARITY_ENABLED && t('rules.popularityUnavailable')}
           {popularity.loading && t('rules.popularityLoading')}
           {popularity.error && <span className="note--error">{t('rules.popularityError', { error: popularity.error })}</span>}
           {popularity.data &&

@@ -298,6 +298,7 @@ export const ko: Dictionary = {
   'rules.presetsFrozen': '인기 베이스 목록은 프리셋을 적용할 때 고정됩니다. 새로 고치려면 다시 적용하세요.',
   'rules.add': '규칙 하나 추가',
   'rules.popularityLoading': 'poe.ninja에서 베이스 인기도를 불러오는 중…',
+  'rules.popularityUnavailable': "베이스 인기도 데이터를 일시적으로 사용할 수 없습니다. 카탈로그에서 상위 베이스를 선택할 수 있습니다.",
   'rules.popularityError': '베이스 인기도를 사용할 수 없습니다: {error}',
   'rules.popularityNote':
     '인기도는 poe.ninja 순위표의 캐릭터 {n}명을 기준으로 합니다: 해당 슬롯의 희귀 아이템이 이 베이스인 비율입니다. {share}% 이상이면 인기 베이스로 봅니다.',

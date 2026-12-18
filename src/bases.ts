@@ -231,19 +231,20 @@ export const RULE_TEMPLATES: { title: TemplateKey; make: (t: T) => Omit<BaseRule
       bases: topBases(GEAR_CLASSES),
       rarities: ['Normal', 'Magic'],
       minItemLevel: 82,
+      style: GEAR_STYLES.topBases,
     }),
   },
   {
     title: 'template.quality',
-    make: (t) => ({ ...EMPTY_RULE, name: t('template.quality'), classes: GEAR_CLASSES, minQuality: 20 }),
+    make: (t) => ({ ...EMPTY_RULE, name: t('template.quality'), classes: GEAR_CLASSES, minQuality: 20, style: GEAR_STYLES.salvage }),
   },
   {
     title: 'template.sockets',
-    make: (t) => ({ ...EMPTY_RULE, name: t('template.sockets'), classes: GEAR_CLASSES, minSockets: 2, tier: 'D' }),
+    make: (t) => ({ ...EMPTY_RULE, name: t('template.sockets'), classes: GEAR_CLASSES, minSockets: 2, tier: 'D', style: GEAR_STYLES.salvage }),
   },
   {
     title: 'template.jewellery',
-    make: (t) => ({ ...EMPTY_RULE, name: t('template.jewellery'), classes: classNames('jewellery'), rarities: ['Rare'] }),
+    make: (t) => ({ ...EMPTY_RULE, name: t('template.jewellery'), classes: classNames('jewellery'), rarities: ['Rare'], style: GEAR_STYLES.jewellery }),
   },
   // Флаконы, обереги и самоцветы — по правилам NeverSink для карт.
   {

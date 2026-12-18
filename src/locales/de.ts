@@ -298,6 +298,7 @@ export const de: Dictionary = {
   'rules.presetsFrozen': 'Listen beliebter Basen werden beim Anwenden der Vorlage festgelegt; zum Aktualisieren erneut anwenden.',
   'rules.add': 'Einzelne Regel hinzufügen',
   'rules.popularityLoading': 'Beliebtheit der Basen wird von poe.ninja geladen…',
+  'rules.popularityUnavailable': "Daten zur Beliebtheit von Basen sind vorübergehend nicht verfügbar. Die besten Basen können weiterhin aus dem Katalog gewählt werden.",
   'rules.popularityError': 'Beliebtheit der Basen nicht verfügbar: {error}',
   'rules.popularityNote':
     'Die Beliebtheit beruht auf {n} Charakteren aus der poe.ninja-Rangliste: der Anteil derer, deren seltener Gegenstand im Platz auf dieser Basis liegt. Als beliebt gilt eine Basis ab {share} % Anteil.',

@@ -1,3 +1,4 @@
+import { BASE_POPULARITY_ENABLED } from '../src/popularityAvailability'
 // Сбор данных по расписанию: пользователи только читают сохранённое и сами ничего не запускают.
 import { getLeagues, snapshots } from './market'
 import { popularity } from './popularity'
@@ -26,7 +27,7 @@ async function tick() {
   try {
     const leagues = await trackedLeagues()
     for (const league of leagues) {
-      for (const [title, resource] of [['цены', snapshots], ['популярность баз', popularity]] as const) {
+      for (const [title, resource] of [['цены', snapshots], ...(BASE_POPULARITY_ENABLED ? [['популярность баз', popularity] as const] : [])] as const) {
         await resource.refreshIfStale(league).catch((e: unknown) => console.warn(`Расписание: ${title} «${league}»: ${describeError(e)}`))
       }
     }

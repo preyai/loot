@@ -9,7 +9,7 @@ const ICON_HOST = 'https://web.poecdn.com'
 const iconUrl = (image?: string) => !image ? '' : /^https?:\/\//i.test(image) ? image : ICON_HOST + image
 export const HEADERS = { 'User-Agent': 'exile-filter/0.1 (+https://exile-filter.com)', Accept: 'application/json' }
 // poe.ninja сам кэширует ответы на 30 минут, чаще спрашивать бессмысленно.
-const TTL_MS = 30 * 60 * 1000
+const TTL_MS = 3 * 60 * 60 * 1000
 /** Меньше лотов — цена ненадёжна: пара выставленных «за миллион» даёт абсурдное среднее. */
 const MIN_LISTINGS = 5
 

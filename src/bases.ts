@@ -124,7 +124,9 @@ export function migrateBaseRule(saved: BaseRule): BaseRule {
   const bases = [...new Set(rule.bases.map((name) => RENAMED_BASES.get(name) ?? name).filter((name) => BASE_BY_NAME.has(name)))]
   const selected = new Set(rule.classes.flatMap((name) => name === 'Shields' ? SHIELD_CLASSES : [name]))
   const classes = rule.bases.length ? classesOf(bases) : BASE_CLASSES.filter((c) => selected.has(c.name)).map((c) => c.name)
-  return { ...rule, classes, bases, enabled: rule.enabled && classes.length > 0 }
+  const lostSelection = (rule.classes.length > 0 || rule.bases.length > 0) && !classes.length
+  const minMods = Math.max(1, Math.min(rule.minMods, rule.mods.length))
+  return { ...rule, classes, bases, minMods, enabled: rule.enabled && !lostSelection }
 }
 
 /** Оформление правила: своё, если оно задано, иначе — тира, на который правило ссылается. */

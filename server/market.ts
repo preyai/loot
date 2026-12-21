@@ -1,4 +1,5 @@
 import { normalizeMarketItems, oldMarketName } from '../src/marketItems'
+import { completeMarket, MARKET_RETRY, MARKET_TTL, validRate } from '../src/marketHealth'
 import { SECTIONS, type Section } from '../src/sections'
 import type { League, MarketItem, MarketSnapshot, ModLine, SectionId, UniqueInfo } from '../src/types'
 import { scoutPrice, scoutPrices } from './scout'
@@ -8,8 +9,6 @@ export const API = 'https://poe.ninja/poe2/api'
 const ICON_HOST = 'https://web.poecdn.com'
 const iconUrl = (image?: string) => !image ? '' : /^https?:\/\//i.test(image) ? image : ICON_HOST + image
 export const HEADERS = { 'User-Agent': 'exile-filter/0.1 (+https://exile-filter.com)', Accept: 'application/json' }
-// poe.ninja сам кэширует ответы на 30 минут, чаще спрашивать бессмысленно.
-const TTL_MS = 3 * 60 * 60 * 1000
 /** Меньше лотов — цена ненадёжна: пара выставленных «за миллион» даёт абсурдное среднее. */
 const MIN_LISTINGS = 5
 
@@ -238,7 +237,7 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
   const items: MarketItem[] = []
   const failed: SectionId[] = []
   const seen = new Set<string>()
-  let rates = { exalted: 0, chaos: 0 }
+  const rates = { exalted: 0, chaos: 0 }
 
   results.forEach((result, i) => {
     const section = SECTIONS[i]
@@ -253,7 +252,8 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
     }
     for (const overview of result.value) {
       const { exalted, chaos } = overview.core?.rates ?? {}
-      if (exalted) rates = { exalted, chaos: chaos ?? 0 }
+      if (exalted && validRate(exalted)) rates.exalted = exalted
+      if (chaos && validRate(chaos)) rates.chaos = chaos
       items.push(...exchangeItems(overview, section.id, seen))
     }
   })
@@ -281,7 +281,8 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
       item.priceSource = 'poe2scout'
     }
     // Курс тоже с poe2scout: иначе его цены в exalted/chaos пересчитывались бы по чужому курсу.
-    rates = scout.rates
+    if (validRate(scout.rates.exalted)) rates.exalted = scout.rates.exalted
+    if (validRate(scout.rates.chaos)) rates.chaos = scout.rates.chaos
   }
   await fillMissingIcons(normalizedItems)
 
@@ -291,9 +292,11 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
 
 /** Снимки цен по лигам: хранятся на диске и обновляются не чаще раза в TTL. */
 // «v2» в имени: в снимках появились свойства уников, старые файлы под новый формат не годятся.
-export const snapshots = storedResource('market-v2', TTL_MS, loadSnapshot)
+export const snapshots = storedResource('market-v2', MARKET_TTL, loadSnapshot, completeMarket, MARKET_RETRY)
 
-export async function getSnapshot(league: string): Promise<MarketSnapshot> {
+export async function getSnapshot(league: string, waitForRefresh = false): Promise<MarketSnapshot> {
+  // При повторной попытке дожидаемся обновления, если оно уже разрешено кэшем.
+  if (waitForRefresh) await snapshots.refreshIfStale(league)
   const snapshot = await snapshots.get(league)
   // Свежий каталог не обязателен для исправления уже сохранённого снимка.
   return { ...snapshot, items: normalizeMarketItems(snapshot.items) }

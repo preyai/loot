@@ -3,7 +3,7 @@ import { generateFilter } from '../filter'
 import { filterFileName, type GameFolder } from '../gameFolder'
 import { keyOf } from '../i18n'
 import { useI18n } from '../i18n-react'
-import { applyLevel, MARKET_LEVELS, RULE_PRESETS, type RulePreset } from '../presets'
+import { applyLevel, insertRules, MARKET_LEVELS, RULE_PRESETS, type RulePreset } from '../presets'
 import type { UpdateConfig } from '../store'
 import type { Config, MarketSnapshot } from '../types'
 import { usePresetInputs } from '../usePresetInputs'
@@ -28,8 +28,8 @@ const NEXT = [
 
 /** Стартовая страница: строгость, название и папка, сохранение в игру — фильтр за три шага. */
 export function StartView({ config, update, snapshot, gameFolder }: Props) {
-  const { t } = useI18n()
-  const { shares, chancing } = usePresetInputs(config, snapshot)
+  const { t, name: itemName } = useI18n()
+  const { shares, chancing, ready } = usePresetInputs(config, snapshot)
   // Набор, который ждёт подтверждения: он заменит уже настроенные правила баз.
   const [pending, setPending] = useState<RulePreset | null>(null)
   const ownRules = config.baseRules.filter((rule) => rule.source !== 'trade').length
@@ -64,7 +64,7 @@ export function StartView({ config, update, snapshot, gameFolder }: Props) {
                 {pending?.id === preset.id ? (
                   <div className="confirm-row">
                     <span>{t('start.replace', { n: ownRules })}</span>
-                    <button className="primary" onClick={() => choose(preset)}>
+                    <button className="primary" disabled={!ready} onClick={() => choose(preset)}>
                       {t('filters.yes')}
                     </button>
                     <button onClick={() => setPending(null)}>{t('filters.cancel')}</button>
@@ -72,7 +72,7 @@ export function StartView({ config, update, snapshot, gameFolder }: Props) {
                 ) : (
                   <button
                     className={chosen ? undefined : 'primary'}
-                    disabled={chosen}
+                    disabled={chosen || !ready}
                     // Уже настроенные правила баз — сначала спросить: набор их заменит.
                     onClick={() => (ownRules > 0 ? setPending(preset) : choose(preset))}
                   >
@@ -83,6 +83,16 @@ export function StartView({ config, update, snapshot, gameFolder }: Props) {
             )
           })}
         </div>
+        {config.level && ready && chancing && !config.baseRules.some((rule) => rule.source === 'chancing') && (
+          <details className="note">
+            <summary>{chancing.name} (+{chancing.bases.length})</summary>
+            <p>{chancing.bases.map(itemName).join(', ')}</p>
+            <button onClick={() => {
+              const rule = { ...chancing, id: crypto.randomUUID() }
+              update((c) => ({ ...c, baseRules: insertRules(c.baseRules, [rule]) }))
+            }}>{t('rules.add')}</button>
+          </details>
+        )}
       </section>
 
       <section className="panel start-step export-settings">

@@ -1,20 +1,16 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useAccount, useActiveFilter } from './account'
-import { BasesView } from './components/BasesView'
-import { CatalogView } from './components/CatalogView'
 import { CommunityLink } from './components/Community'
 import { ExtrasView } from './components/ExtrasView'
-import { FiltersView } from './components/FiltersView'
 import { GoldView } from './components/GoldView'
-import { PreviewView } from './components/PreviewView'
 import { downloadFilter, ExportView } from './components/ExportView'
-import { SectionView } from './components/SectionView'
-import { SharedView } from './components/SharedView'
 import { StartView } from './components/StartView'
-import { StylesView } from './components/StylesView'
 import { WaystonesView } from './components/WaystonesView'
 import { CURRENCIES } from './defaults'
 import { generateFilter } from './filter'
+import { completeMarket, staleMarket, validRate } from './marketHealth'
+import { presetUpgrade } from './presetUpgrade'
+import { PRESET_VERSION } from './presets'
 import { useFocus, useFocusScroll } from './focus'
 import { useGameFolder } from './gameFolder'
 import { keyOf, LANGUAGE_TITLES, LANGUAGES, translateOr, type Lang } from './i18n'
@@ -23,6 +19,14 @@ import { SECTIONS } from './sections'
 import { useConfig, useMarket, type UpdateConfig } from './store'
 import { convertCurrency, perDivine } from './tiering'
 import type { Config, Currency } from './types'
+
+const BasesView = lazy(() => import('./components/BasesView').then((m) => ({ default: m.BasesView })))
+const CatalogView = lazy(() => import('./components/CatalogView').then((m) => ({ default: m.CatalogView })))
+const FiltersView = lazy(() => import('./components/FiltersView').then((m) => ({ default: m.FiltersView })))
+const PreviewView = lazy(() => import('./components/PreviewView').then((m) => ({ default: m.PreviewView })))
+const SectionView = lazy(() => import('./components/SectionView').then((m) => ({ default: m.SectionView })))
+const SharedView = lazy(() => import('./components/SharedView').then((m) => ({ default: m.SharedView })))
+const StylesView = lazy(() => import('./components/StylesView').then((m) => ({ default: m.StylesView })))
 
 const PAGES = ['start', 'filters', 'catalog', 'waystones', 'gold', 'extras', 'bases', 'preview', 'styles', 'export'] as const
 type Route = (typeof SECTIONS)[number]['id'] | (typeof PAGES)[number] | 'shared'
@@ -68,6 +72,7 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
   const { active, dirty } = useActiveFilter(config)
   useFocusScroll(useFocus(), route)
   const { snapshot } = market
+  const upgrade = useMemo(() => presetUpgrade(config), [config])
 
   const counts = useMemo(() => {
     const map = new Map<string, number>()
@@ -170,7 +175,7 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
             {t('top.currency')}
             <select
               value={config.currency}
-              disabled={!snapshot}
+              disabled={!snapshot || !validRate(perDivine(config.currency, snapshot.rates))}
               title={t('top.currencyHint')}
               onChange={(e) => snapshot && update((c) => convertCurrency(c, e.target.value as Currency, snapshot.rates))}
             >
@@ -224,18 +229,48 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
             </p>
           )}
           {!snapshot && market.loading && <p className="note">{t('top.loading')}</p>}
-          {route === 'start' && <StartView config={config} update={update} snapshot={snapshot} gameFolder={gameFolder} />}
-          {route === 'filters' && <FiltersView config={config} update={update} />}
-          {route === 'shared' && <SharedView code={sharedCode()!} update={update} />}
-          {route === 'catalog' && <CatalogView />}
-          {route === 'waystones' && <WaystonesView config={config} update={update} />}
-          {route === 'gold' && <GoldView config={config} update={update} />}
-          {route === 'extras' && <ExtrasView config={config} update={update} />}
-          {route === 'bases' && <BasesView config={config} update={update} snapshot={snapshot} />}
-          {route === 'styles' && <StylesView config={config} update={update} snapshot={snapshot} />}
-          {snapshot && route === 'export' && <ExportView snapshot={snapshot} config={config} update={update} gameFolder={gameFolder} />}
-          {snapshot && route === 'preview' && <PreviewView snapshot={snapshot} config={config} />}
-          {snapshot && section && <SectionView key={section.id} section={section} snapshot={snapshot} config={config} update={update} />}
+          {snapshot && (!completeMarket(snapshot) || staleMarket(snapshot)) && (
+            <p className="note note--error" role="status">
+              {t('market.incomplete')} {snapshot.failed.map((id) => t(keyOf('section', id))).join(', ')}{' '}
+              <button disabled={market.loading} onClick={market.retry}>{t('action.retry')}</button>
+            </p>
+          )}
+          {upgrade && (
+            <section className="panel">
+              <details>
+                <summary>{t('rules.upgrade')}</summary>
+                <ul>
+                  {upgrade.map((rule, i) => {
+                    const before = config.baseRules[i]
+                    if (rule === before) return null
+                    const diff = (a: typeof rule, b: typeof rule) => a.bases.length
+                      ? a.bases.filter((v) => !b.bases.includes(v)).map(name)
+                      : a.classes.filter((v) => !b.classes.includes(v)).map((v) => t(keyOf('class', v)))
+                    const removed = diff(before, rule)
+                    return <li key={rule.id}>{rule.name} · + {diff(rule, before).join(', ')}{removed.length > 0 && ` · − ${removed.join(', ')}`}</li>
+                  })}
+                </ul>
+              </details>
+              <div className="actions">
+                <button onClick={() => update((c) => ({ ...c, baseRules: upgrade, presetVersion: PRESET_VERSION }))}>{t('rules.apply')}</button>
+                <button onClick={() => update((c) => ({ ...c, presetVersion: PRESET_VERSION }))}>{t('rules.keep')}</button>
+              </div>
+            </section>
+          )}
+          <Suspense fallback={<p className="note">{t('account.loading')}</p>}>
+            {route === 'start' && <StartView config={config} update={update} snapshot={snapshot} gameFolder={gameFolder} />}
+            {route === 'filters' && <FiltersView config={config} update={update} />}
+            {route === 'shared' && <SharedView code={sharedCode()!} update={update} />}
+            {route === 'catalog' && <CatalogView />}
+            {route === 'waystones' && <WaystonesView config={config} update={update} />}
+            {route === 'gold' && <GoldView config={config} update={update} />}
+            {route === 'extras' && <ExtrasView config={config} update={update} />}
+            {route === 'bases' && <BasesView config={config} update={update} snapshot={snapshot} />}
+            {route === 'styles' && <StylesView config={config} update={update} snapshot={snapshot} />}
+            {snapshot && route === 'export' && <ExportView snapshot={snapshot} config={config} update={update} gameFolder={gameFolder} />}
+            {snapshot && route === 'preview' && <PreviewView snapshot={snapshot} config={config} />}
+            {snapshot && section && <SectionView key={section.id} section={section} snapshot={snapshot} config={config} update={update} />}
+          </Suspense>
         </main>
       </div>
     </div>

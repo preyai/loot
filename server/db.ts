@@ -1,3 +1,5 @@
+import { mkdir } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import postgres from 'postgres'
 import { DATA_DIR } from './storage'
@@ -90,7 +92,9 @@ function fromPostgres(url: string): Db {
 
 /** PGlite подгружается только без DATABASE_URL: в сборку для сервера он не входит. */
 async function fromPglite(dataDir: string | undefined): Promise<Db> {
-  const { PGlite } = await import('@electric-sql/pglite')
+  if (dataDir) await mkdir(dataDir, { recursive: true })
+  // При первом API-запросе загрузчик конфигурации Vite уже закрыт. Пакет читает сам Node.
+  const { PGlite } = createRequire(import.meta.url)('@electric-sql/pglite') as typeof import('@electric-sql/pglite')
   const pg = new PGlite(dataDir)
   type Runner = Pick<typeof pg, 'query'>
   const wrap = (run: Runner, top: boolean): Db => ({

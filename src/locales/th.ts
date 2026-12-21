@@ -3,6 +3,13 @@ import type { Dictionary } from '../i18n'
 // คำศัพท์ในเกม (ประเภท ความหายาก ศิลานำทาง) ตามเว็บเทรดทางการภาษาไทย; ชื่อเคอร์เรนซีในเกมภาษาไทยเป็นภาษาอังกฤษ
 export const th: Dictionary = {
   'app.title': 'Exile Filter — ตัวแก้ไขฟิลเตอร์ไอเทมสำหรับ Path of Exile 2',
+  'rules.upgrade': 'เปรียบเทียบรายการเบสที่บันทึกไว้กับ PoE 2 1.0',
+  'rules.keep': 'ใช้รายการเดิม',
+  'market.incomplete': 'ข้อมูลราคาล้าสมัยหรือไม่ครบถ้วน โปรดตรวจสอบก่อนส่งออก',
+  'preview.manual': 'ทดสอบไอเทมที่กำหนดเอง',
+  'preview.identified': 'ระบุแล้ว',
+  'preview.rarity': 'ระดับความหายาก',
+  'config.invalid': 'เปิดตัวกรองไม่ได้ โปรดตรวจสอบรูปแบบการตั้งค่า',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'โปรเจกต์ของแฟน ๆ ไม่มีส่วนเกี่ยวข้องและไม่ได้รับการรับรองจาก Grinding Gear Games',
   'community.link': 'ชุมชนบน Discord',

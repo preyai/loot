@@ -92,6 +92,11 @@ describe('фильтры и ссылки', () => {
     await expect(accounts.createFilter(id, '', {})).rejects.toMatchObject({ status: 400 })
     await expect(accounts.createFilter(id, 'x'.repeat(61), {})).rejects.toMatchObject({ status: 400 })
     await expect(accounts.createFilter(id, 'ok', [])).rejects.toMatchObject({ status: 400 })
+    await expect(accounts.createFilter(id, 'ok', { baseRules: {} })).rejects.toMatchObject({ status: 400 })
+    const saved = await accounts.createFilter(id, 'ok', { filterName: 'before' })
+    await expect(accounts.updateFilter(id, saved.id, { config: { itemStyles: { Orb: {} } } })).rejects.toMatchObject({ status: 400 })
+    expect((await accounts.getFilter(id, saved.id)).config).toEqual({ filterName: 'before' })
+    await expect(accounts.createFilter(id, 'ok', { big: 'Я'.repeat(300 * 1024) })).rejects.toMatchObject({ status: 413 })
     await expect(accounts.createFilter(id, 'ok', { big: 'x'.repeat(600 * 1024) })).rejects.toMatchObject({ status: 413 })
   })
 

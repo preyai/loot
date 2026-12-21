@@ -1,6 +1,6 @@
 import { BASE_CLASSES } from './bases'
 import type { DroppedItem, ItemRarity } from './filterEval'
-import type { MarketItem, SectionId } from './types'
+import type { MarketItem, Rarity, SectionId } from './types'
 
 /**
  * Случайный лут для предпросмотра фильтра. Это не модель выпадения игры: доли и разбросы подобраны так,
@@ -57,6 +57,21 @@ const blank = (fields: Partial<DroppedItem> & Pick<DroppedItem, 'itemClass' | 'b
   dropLevel: 1,
   ...fields,
 })
+
+/** Одиночная проверка пользовательского правила по конкретной базе и свойствам. */
+export function testGear(baseType: string, rarity: Rarity, identified: boolean, modNames: string, itemLevel: number, quality: number, sockets: number): SimulatedItem {
+  const base = BASE_CLASS.get(baseType)!
+  const known = rarity === 'Normal' || identified
+  const mods = rarity !== 'Normal' && known ? modNames.split(',').map((m) => m.trim()).filter(Boolean) : []
+  return {
+    ...blank({ itemClass: base.itemClass, baseType, rarity, itemLevel, quality, sockets, dropLevel: base.drop }),
+    label: baseType,
+    id: 0,
+    identified: known,
+    explicitMods: mods.length,
+    mods,
+  }
+}
 
 function gearRarity(random: Random): ItemRarity {
   const roll = random()

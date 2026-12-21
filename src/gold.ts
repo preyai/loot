@@ -7,7 +7,7 @@ export const GOLD_PILES: GoldPileId[] = ['huge', 'large', 'medium']
 
 /**
  * На прокачке золота падает меньше, поэтому NeverSink выделяет кучи поменьше — до указанного уровня области.
- * Проверяются после обычных порогов.
+ * Проверяются сразу после обычного порога той же категории, до перехода к меньшей куче.
  */
 export const LEVELING_GOLD: { pile: Exclude<GoldPileId, 'huge'>; size: number; maxAreaLevel: number }[] = [
   { pile: 'large', size: 500, maxAreaLevel: 24 },

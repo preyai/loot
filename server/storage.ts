@@ -43,11 +43,15 @@ export function storedResource<T extends Stored>(
   name: string,
   ttlMs: number,
   load: (key: string) => Promise<T>,
+  complete: (value: T) => boolean = () => true,
+  retryMs = 5 * 60_000,
 ): StoredResource<T> {
   const memory = new Map<string, T>()
   const inFlight = new Map<string, Promise<T>>()
   const file = (key: string) => path.join(name, fileNameFor(key))
-  const isStale = (value: T) => Date.now() - Date.parse(value.fetchedAt) > ttlMs
+  const retryAt = new Map<string, number>()
+  const isStale = (key: string, value: T) =>
+    Date.now() >= (retryAt.get(key) ?? 0) && (!complete(value) || !(Date.now() - Date.parse(value.fetchedAt) <= ttlMs))
 
   const peek = async (key: string) => {
     const known = memory.get(key)
@@ -63,6 +67,15 @@ export function storedResource<T extends Stored>(
     if (!pending) {
       pending = load(key)
         .then(async (value) => {
+          // Неполные данные годятся для первого запуска. Не затираем ими последний полный снимок.
+          if (!complete(value)) {
+            retryAt.set(key, Date.now() + retryMs)
+            const previous = memory.get(key)
+            if (previous && complete(previous)) return previous
+            memory.set(key, value)
+            return value
+          }
+          retryAt.delete(key)
           memory.set(key, value)
           await writeData(file(key), value)
           return value
@@ -77,14 +90,14 @@ export function storedResource<T extends Stored>(
     async get(key) {
       const saved = await peek(key)
       if (!saved) return refresh(key)
-      if (isStale(saved)) {
+      if (isStale(key, saved)) {
         refresh(key).catch((e: unknown) => console.warn(`${name}: не удалось обновить «${key}»: ${e instanceof Error ? e.message : e}`))
       }
       return saved
     },
     async refreshIfStale(key) {
       const saved = await peek(key)
-      if (!saved || isStale(saved)) await refresh(key)
+      if (!saved || isStale(key, saved)) await refresh(key)
     },
   }
 }

@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
+import { BASE_CLASSES } from '../bases'
 import { evaluate, parseFilter, trace, type Appearance } from '../filterEval'
 import { generateFilter } from '../filter'
+import { keyOf } from '../i18n'
 import { useI18n } from '../i18n-react'
-import { generateLoot, lootTemplates, type SimulatedItem } from '../lootSim'
-import type { Config, MarketSnapshot } from '../types'
+import { generateLoot, lootTemplates, testGear, type SimulatedItem } from '../lootSim'
+import { RARITIES, type Config, type MarketSnapshot, type Rarity } from '../types'
 import { ItemDetails } from './ItemDetails'
 import { ItemLabel } from './ItemLabel'
 
@@ -50,6 +52,14 @@ export function PreviewView({ config, snapshot }: Props) {
   const [count, setCount] = useState(60)
   const [seed, setSeed] = useState(0)
   const [showHidden, setShowHidden] = useState(true)
+  const [manual, setManual] = useState(false)
+  const [base, setBase] = useState(BASE_CLASSES[0].bases[0].name)
+  const [rarity, setRarity] = useState<Rarity>('Rare')
+  const [identified, setIdentified] = useState(true)
+  const [mods, setMods] = useState('')
+  const [level, setLevel] = useState(82)
+  const [quality, setQuality] = useState(0)
+  const [sockets, setSockets] = useState(0)
   const [opened, setOpened] = useState<SimulatedItem | null>(null)
   // «Только предметы с названием»: все слова запроса — в русском или английском имени, в любом порядке
   // («ключ реликвария» находит «Ключ от Сумеречного Реликвария»), без учёта регистра.
@@ -68,7 +78,10 @@ export function PreviewView({ config, snapshot }: Props) {
   // Тот же текст, что уйдёт в файл: предпросмотр не может разойтись с фильтром.
   const blocks = useMemo(() => parseFilter(generateFilter(snapshot, config)), [snapshot, config])
   // seed — только чтобы кнопка давала новую выборку.
-  const loot = useMemo(() => generateLoot(snapshot.items, area, count, Math.random, match), [snapshot, area, count, seed, match])
+  const loot = useMemo(() => manual
+    ? [testGear(base, rarity, identified, mods, level, quality, sockets)]
+    : generateLoot(snapshot.items, area, count, Math.random, match),
+    [manual, base, rarity, identified, mods, level, quality, sockets, snapshot, area, count, seed, match])
   const shown = useMemo(() => loot.map((item) => ({ item, look: evaluate(blocks, item, area) })), [loot, blocks, area])
 
   const hidden = shown.filter(({ look }) => !look.visible).length
@@ -113,25 +126,71 @@ export function PreviewView({ config, snapshot }: Props) {
           <input type="number" min={1} max={84} value={area} onChange={(e) => setArea(Math.max(1, Math.min(84, Number(e.target.value))))} />
         </label>
         <label className="check">
-          {t('preview.count')}
-          <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
-            {COUNTS.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <label className="check">
           <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />
           {t('preview.showHidden')}
         </label>
-        <button className="primary" onClick={() => setSeed(seed + 1)}>
-          {t('preview.generate')}
-        </button>
-        <label className="check preview-only">
-          {t('preview.only')}
-          <input type="search" value={only} placeholder={t('preview.onlyPlaceholder')} onChange={(e) => setOnly(e.target.value)} />
-          {variants !== null && <span className="count">{variants > 0 ? t('preview.variants', { n: variants }) : t('preview.noVariants')}</span>}
+        <label className="check">
+          <input type="checkbox" checked={manual} onChange={(e) => setManual(e.target.checked)} />
+          {t('preview.manual')}
         </label>
+        {manual ? (
+          <>
+            <label className="check">
+              {t('rules.sampleItem')}
+              <select value={base} onChange={(e) => setBase(e.target.value)}>
+                {BASE_CLASSES.map((c) => (
+                  <optgroup key={c.name} label={t(keyOf('class', c.name))}>
+                    {c.bases.map((b) => <option key={b.name} value={b.name}>{name(b.name)}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <select aria-label={t('preview.rarity')} value={rarity} onChange={(e) => setRarity(e.target.value as Rarity)}>
+              {RARITIES.map((r) => <option key={r} value={r}>{t(keyOf('rarity', r))}</option>)}
+            </select>
+            <label className="check">
+              {t('preview.itemLevel', { n: level })}
+              <input type="range" min={1} max={100} value={level} onChange={(e) => setLevel(Number(e.target.value))} />
+            </label>
+            <label className="check">
+              {t('preview.quality', { n: quality })}
+              <input type="range" min={0} max={30} value={quality} onChange={(e) => setQuality(Number(e.target.value))} />
+            </label>
+            <label className="check">
+              {t('preview.sockets', { n: sockets })}
+              <input type="range" min={0} max={6} value={sockets} onChange={(e) => setSockets(Number(e.target.value))} />
+            </label>
+            {rarity !== 'Normal' && (
+              <>
+                <label className="check">
+                  <input type="checkbox" checked={identified} onChange={(e) => setIdentified(e.target.checked)} />
+                  {t('preview.identified')}
+                </label>
+                <label className="check mods-field" title={t('rules.modsHint')}>
+                  {t('rules.mods')}
+                  <input disabled={!identified} value={mods} placeholder="Hellion's, of the Sniper" onChange={(e) => setMods(e.target.value)} />
+                </label>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <label className="check">
+              {t('preview.count')}
+              <select value={count} onChange={(e) => setCount(Number(e.target.value))}>
+                {COUNTS.map((n) => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+            <button className="primary" onClick={() => setSeed(seed + 1)}>
+              {t('preview.generate')}
+            </button>
+            <label className="check preview-only">
+              {t('preview.only')}
+              <input type="search" value={only} placeholder={t('preview.onlyPlaceholder')} onChange={(e) => setOnly(e.target.value)} />
+              {variants !== null && <span className="count">{variants > 0 ? t('preview.variants', { n: variants }) : t('preview.noVariants')}</span>}
+            </label>
+          </>
+        )}
         <span className="count">{t('preview.stats', { shown: loot.length - hidden, hidden, none: unmatched })}</span>
       </section>
 

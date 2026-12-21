@@ -3,6 +3,13 @@ import type { Dictionary } from '../i18n'
 // ゲーム用語（クラス、レアリティ、オーブ、ウェイストーン）は公式トレードサイト日本語版に合わせている。
 export const ja: Dictionary = {
   'app.title': 'Exile Filter — Path of Exile 2 ルートフィルターエディター',
+  'rules.upgrade': '保存したプリセットのベース一覧とPoE 2 1.0を比較',
+  'rules.keep': '現在の一覧を維持',
+  'market.incomplete': '価格が古いか不完全です。エクスポート前に確認してください。',
+  'preview.manual': '特定のアイテムをテスト',
+  'preview.identified': '鑑定済み',
+  'preview.rarity': 'レアリティ',
+  'config.invalid': 'フィルターを開けません。設定の形式を確認してください。',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'ファンプロジェクトです。Grinding Gear Games とは無関係で、公認も受けていません。',
   'community.link': 'Discord コミュニティ',

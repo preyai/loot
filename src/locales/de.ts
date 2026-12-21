@@ -3,6 +3,13 @@ import type { Dictionary } from '../i18n'
 // Spielbegriffe (Klassen, Seltenheiten, Sphären, Wegsteine) — wie auf der offiziellen deutschen Handelsseite.
 export const de: Dictionary = {
   'app.title': 'Exile Filter — Lootfilter-Editor für Path of Exile 2',
+  'rules.upgrade': 'Basislisten der gespeicherten Vorlage mit PoE 2 1.0 vergleichen',
+  'rules.keep': 'Aktuelle Listen behalten',
+  'market.incomplete': 'Preise sind veraltet oder unvollständig. Bitte vor dem Export prüfen.',
+  'preview.manual': 'Eigenen Gegenstand testen',
+  'preview.identified': 'Identifiziert',
+  'preview.rarity': 'Seltenheit',
+  'config.invalid': 'Filter kann nicht geöffnet werden. Prüfe das Format der Einstellungen.',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'Fanprojekt. Nicht mit Grinding Gear Games verbunden oder von ihr unterstützt.',
   'community.link': 'Unser Discord',

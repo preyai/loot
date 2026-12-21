@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { rename } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
+import { validConfig } from '../src/configValidation'
 import { db, type Db } from './db'
 import { DATA_DIR, readData } from './storage'
 
@@ -235,7 +236,8 @@ function checkName(name: unknown): string {
 function checkConfig(config: unknown): string {
   if (!config || typeof config !== 'object' || Array.isArray(config)) throw new AccountError(400, 'config must be an object')
   const json = JSON.stringify(config)
-  if (json.length > MAX_CONFIG_BYTES) throw new AccountError(413, 'config is too large')
+  if (Buffer.byteLength(json) > MAX_CONFIG_BYTES) throw new AccountError(413, 'config is too large')
+  if (!validConfig(config)) throw new AccountError(400, 'invalid filter configuration')
   return json
 }
 

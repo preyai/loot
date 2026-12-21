@@ -43,7 +43,7 @@ async function route(req: IncomingMessage, url: URL): Promise<unknown> {
     case 'GET /api/leagues':
       return getLeagues()
     case 'GET /api/market':
-      return getSnapshot(await league())
+      return getSnapshot(await league(), url.searchParams.get('wait') === '1')
     case 'GET /api/popularity':
       if (!BASE_POPULARITY_ENABLED) throw new HttpError(503, 'Base popularity data is temporarily unavailable')
       return getPopularity(await league())

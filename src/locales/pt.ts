@@ -3,6 +3,13 @@ import type { Dictionary } from '../i18n'
 // Termos do jogo (classes, raridades, orbes, pedras-guia) — como no site oficial de comércio em português.
 export const pt: Dictionary = {
   'app.title': 'Exile Filter — editor de filtro de itens para Path of Exile 2',
+  'rules.upgrade': 'Comparar as listas de bases salvas com o PoE 2 1.0',
+  'rules.keep': 'Manter as listas atuais',
+  'market.incomplete': 'Preços desatualizados ou incompletos. Confira antes de exportar.',
+  'preview.manual': 'Testar um item específico',
+  'preview.identified': 'Identificado',
+  'preview.rarity': 'Raridade',
+  'config.invalid': 'Não foi possível abrir o filtro. Confira o formato das configurações.',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'Projeto de fã. Não é afiliado à Grinding Gear Games nem endossado por ela.',
   'community.link': 'Nosso Discord',

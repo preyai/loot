@@ -4,3 +4,6 @@ dist-server
 data
 .git
 *.log
+.env
+.env.*
+deploy.config.json

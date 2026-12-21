@@ -3,6 +3,13 @@ import type { Dictionary } from '../i18n'
 // Termes du jeu (classes, raretés, orbes, pierres de téléportation) — comme sur le site d’échange officiel en français.
 export const fr: Dictionary = {
   'app.title': 'Exile Filter — éditeur de filtre à butin pour Path of Exile 2',
+  'rules.upgrade': 'Comparer les listes de bases enregistrées avec PoE 2 1.0',
+  'rules.keep': 'Garder les listes actuelles',
+  'market.incomplete': 'Prix obsolètes ou incomplets. Vérifiez-les avant l’exportation.',
+  'preview.manual': 'Tester un objet précis',
+  'preview.identified': 'Identifié',
+  'preview.rarity': 'Rareté',
+  'config.invalid': 'Impossible d’ouvrir le filtre. Vérifiez le format des paramètres.',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'Projet de fan. Ni affilié à Grinding Gear Games, ni approuvé par elle.',
   'community.link': 'Notre Discord',

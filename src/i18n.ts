@@ -37,6 +37,13 @@ export const LOCALES: Record<Lang, string> = {
 
 const ru = {
   'app.title': 'Exile Filter — редактор лутфильтра для Path of Exile 2',
+  'rules.upgrade': 'Сравнить списки баз старого набора с PoE 2 1.0',
+  'rules.keep': 'Оставить как есть',
+  'market.incomplete': 'Цены устарели или неполны. Проверьте их перед экспортом.',
+  'preview.manual': 'Проверить свой предмет',
+  'preview.identified': 'Опознан',
+  'preview.rarity': 'Редкость',
+  'config.invalid': 'Не удалось открыть фильтр. Проверьте формат настроек.',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'Фан-проект. Не связан с Grinding Gear Games и не одобрен ею.',
   'community.link': 'Сообщество в Discord',
@@ -686,6 +693,13 @@ export const KEYS = Object.keys(ru) as Key[]
 
 const en: Dictionary = {
   'app.title': 'Exile Filter — Path of Exile 2 loot filter editor',
+  'rules.upgrade': 'Compare the saved preset’s base lists with PoE 2 1.0',
+  'rules.keep': 'Keep current lists',
+  'market.incomplete': 'Prices are outdated or incomplete. Check them before exporting.',
+  'preview.manual': 'Test a specific item',
+  'preview.identified': 'Identified',
+  'preview.rarity': 'Rarity',
+  'config.invalid': 'Cannot open filter. Check the settings format.',
   'app.brand': 'Exile Filter',
   'app.disclaimer': 'Fan project. Not affiliated with or endorsed by Grinding Gear Games.',
   'community.link': 'Join our Discord',

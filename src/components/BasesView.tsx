@@ -21,7 +21,7 @@ import { baseOffers } from '../exceptional'
 import { keyOf, translateOr, type T } from '../i18n'
 import { useFocus } from '../focus'
 import { useI18n } from '../i18n-react'
-import { applyPreset, recombinatorRules, RULE_PRESETS, type RulePreset } from '../presets'
+import { applyPreset, insertRules, recombinatorRules, RULE_PRESETS, type RulePreset } from '../presets'
 import { useExceptionalScan, type UpdateConfig } from '../store'
 import { ruleConflicts, type RuleConflict } from '../ruleConflicts'
 import { usePresetInputs } from '../usePresetInputs'
@@ -426,9 +426,12 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
       {conflict && (
         <p className="rule-warning" title={t('rules.conflictHint')}>
           ⚠ {conflict.kind === 'shadowed' ? t('rules.conflictShadowed') : t('rules.conflictHidden')}{' '}
-          <button className="link-button" onClick={() => onShow(conflict.by)}>
-            {t('rules.conflictRule', { n: conflict.by + 1, name: config.baseRules[conflict.by]?.name ?? '' })}
-          </button>
+          {(conflict.kind === 'shadowed' && conflict.all ? conflict.all : [conflict.by]).map((by) => (
+            <button key={by} className="link-button" onClick={() => onShow(by)}>
+              {t('rules.conflictRule', { n: by + 1, name: config.baseRules[by]?.name ?? '' })}
+            </button>
+          ))}
+          <button onClick={() => onMove(conflict.by - index)}>↑ {t('rules.up')} (№ {conflict.by + 1})</button>
         </p>
       )}
 
@@ -502,7 +505,7 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
             </label>
             <label className="check mods-field" title={t('rules.modsHint')}>
               {t('rules.mods')}
-              <ModsInput value={rule.mods} onChange={(mods) => set('mods', mods)} />
+              <ModsInput value={rule.mods} onChange={(mods) => onChange({ ...rule, mods, minMods: Math.max(1, Math.min(mods.length, rule.minMods)) })} />
             </label>
             {rule.mods.length > 1 && (
               <label className="check">
@@ -612,7 +615,7 @@ function rarityText(rule: BaseRule) {
 export function BasesView({ config, update, snapshot }: Props) {
   const { t, locale } = useI18n()
   const rates = snapshot?.rates ?? null
-  const { popularity, shares, chancing } = usePresetInputs(config, snapshot)
+  const { popularity, shares, chancing, ready } = usePresetInputs(config, snapshot)
   const exceptional = useExceptionalScan(config.league)
   const uniques = useMemo(() => uniquesByBase(snapshot?.items ?? []), [snapshot])
   const context: BaseContext = {
@@ -628,11 +631,11 @@ export function BasesView({ config, update, snapshot }: Props) {
   const [classFilter, setClassFilter] = useState<string | null>(null)
   // Только что добавленное правило: карточка раскрывается, к ней прокручивается страница.
   const [added, setAdded] = useState<string | null>(null)
-  /** Добавить правила в конец и показать первое из них; фильтр класса, который его прячет, снимается. */
+  /** Показать первое добавленное правило, сняв мешающий фильтр класса. */
   const addRules = (drafts: Omit<BaseRule, 'id'>[]) => {
     if (!drafts.length) return
     const rules = drafts.map((draft) => ({ ...draft, id: crypto.randomUUID() }))
-    setRules((list) => [...list, ...rules])
+    setRules((list) => insertRules(list, rules))
     if (classFilter && !touchesClass(rules[0], classFilter)) setClassFilter(null)
     setAdded(rules[0].id)
   }
@@ -661,11 +664,7 @@ export function BasesView({ config, update, snapshot }: Props) {
   }
 
   const move = (index: number, delta: number) =>
-    setRules((rules) => {
-      const next = [...rules]
-      ;[next[index], next[index + delta]] = [next[index + delta], next[index]]
-      return next
-    })
+    setRules((rules) => moveItem(rules, rules[index].id, rules[index + delta].id, delta > 0))
 
   const [dragging, setDragging] = useState<string | null>(null)
   const [target, setTarget] = useState<DragState['target']>(null)
@@ -712,13 +711,13 @@ export function BasesView({ config, update, snapshot }: Props) {
                     <li key={line}>{line}</li>
                   ))}
               </ul>
-              <button className="primary" disabled={popularity.loading} onClick={() => choosePreset(preset)}>
+              <button className="primary" disabled={!ready} onClick={() => choosePreset(preset)}>
                 {t('rules.apply')}
               </button>
             </article>
           ))}
         </div>
-        <p className="note">{t('rules.presetsFrozen')}</p>
+        {BASE_POPULARITY_ENABLED && <p className="note">{t('rules.presetsFrozen')}</p>}
       </section>
 
       <ExceptionalPanel config={config} update={update} rates={rates} scan={exceptional.scan} loading={exceptional.loading} />
@@ -731,7 +730,7 @@ export function BasesView({ config, update, snapshot }: Props) {
               {t('template.popular')}
             </button>
           )}
-          <button disabled={!chancing} onClick={() => chancing && addRule(chancing)}>
+          <button disabled={!ready || !chancing} onClick={() => chancing && addRule(chancing)}>
             {t('template.chancing')}
           </button>
           <button title={t('template.recombinatorHint')} onClick={() => addRules(recombinatorRules(t))}>

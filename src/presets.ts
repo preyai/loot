@@ -256,6 +256,15 @@ export const RULE_PRESETS: RulePreset[] = [
   },
 ]
 
+export const PRESET_VERSION = 1
+
+/** Ручные исключения должны проверяться до общих правил и скрытий набора. */
+export function insertRules(rules: BaseRule[], added: BaseRule[]): BaseRule[] {
+  let at = 0
+  while (rules[at]?.source === 'trade' || rules[at]?.source === 'chancing') at++
+  return [...rules.slice(0, at), ...added, ...rules.slice(at)]
+}
+
 /**
  * Заменяет правила баз набором; уровень области для скрытия остаётся тем, что выбрал пользователь.
  * Правила, созданные опросом трейда, сохраняются и остаются первыми.
@@ -272,6 +281,7 @@ export function applyPreset(
   const rules = [...(chancing ? [chancing] : []), ...preset.make(shares, t)]
   return {
     ...config,
+    presetVersion: PRESET_VERSION,
     baseRules: [
       ...config.baseRules.filter((rule) => rule.source === 'trade'),
       ...rules.map((rule) => ({ ...rule, id: crypto.randomUUID() })),

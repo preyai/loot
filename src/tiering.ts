@@ -2,6 +2,7 @@ import STACK_SIZES from './data/stack-sizes.json'
 import { CURRENCIES, UNIQUE_TIERS } from './defaults'
 import type { T } from './i18n'
 import { SECTIONS } from './sections'
+import { validRate } from './marketHealth'
 import {
   TIER_IDS,
   type Config,
@@ -53,7 +54,9 @@ const THRESHOLD_TIERS: ThresholdTier[] = ['S', 'A', 'B', 'C', 'D']
 export function tierByValue(divine: number, thresholds: Config['thresholds'], rates: Rates): TierId {
   for (const tier of THRESHOLD_TIERS) {
     const { value, currency } = thresholds[tier]
-    if (roundPrice(divine * perDivine(currency, rates)) >= value) return tier
+    const rate = perDivine(currency, rates)
+    if (!validRate(rate)) return UNPRICED_TIER
+    if (roundPrice(divine * rate) >= value) return tier
   }
   return 'E'
 }
@@ -85,6 +88,8 @@ export function visibilityFor(config: Config, section: SectionId): Visibility {
 
 /** Сколько должна стоить стопка (в выбранной валюте), чтобы её показали: не меньше мин. цены и нижней границы мин. тира. */
 export function cutoffPrice(visibility: Visibility, thresholds: Config['thresholds'], currency: Currency, rates: Rates): number {
+  if (!validRate(perDivine(currency, rates))) return 0
+  if (visibility.minTier !== 'E' && !validRate(perDivine(thresholds[visibility.minTier].currency, rates))) return 0
   return Math.max(visibility.minPrice, visibility.minTier === 'E' ? 0 : thresholdIn(thresholds, visibility.minTier, currency, rates))
 }
 
@@ -112,7 +117,11 @@ export function itemDisplay(item: MarketItem, config: Config, rates: Rates): Dis
   if (override === 'hide') return { kind: 'hide' }
   const tier = override ?? autoTier(item, config, rates)
   // Без цены нельзя судить о ценности — лучше показать лишнее, чем скрыть дорогую новинку.
-  if (item.divine === null) return { kind: 'show', tier }
+  const thresholds = thresholdsFor(config, item.section)
+  if (item.divine === null || !validRate(perDivine(config.currency, rates)) ||
+      THRESHOLD_TIERS.some((id) => !validRate(perDivine(thresholds[id].currency, rates)))) {
+    return { kind: 'show', tier }
+  }
 
   const visibility = visibilityFor(config, item.section)
   const price = roundPrice(item.divine * perDivine(config.currency, rates))
@@ -124,7 +133,6 @@ export function itemDisplay(item: MarketItem, config: Config, rates: Rates): Dis
 
   // Не меньше 2: одиночный предмет сюда попал именно потому, что его показывать не нужно.
   // Не больше полной стопки: стопку больше той, что бывает в игре, фильтр ждал бы зря.
-  const thresholds = thresholdsFor(config, item.section)
   const stackSize = Math.min(largest, Math.max(2, Math.ceil(roundPrice(cutoffPrice(visibility, thresholds, config.currency, rates)) / price)))
   return { kind: 'stack', tier: tierByValue(stackSize * item.divine, thresholds, rates), stackSize }
 }
@@ -134,6 +142,7 @@ const convertPrice = (value: number, from: Currency, to: Currency, rates: Rates)
 
 /** Смена основной валюты: мин. цены пересчитываются по курсу. Границы тиров — в своих валютах и не меняются. */
 export function convertCurrency(config: Config, to: Currency, rates: Rates): Config {
+  if (!validRate(perDivine(config.currency, rates)) || !validRate(perDivine(to, rates))) return config
   const visibility = (v: Visibility): Visibility => ({ ...v, minPrice: convertPrice(v.minPrice, config.currency, to, rates) })
   return {
     ...config,
@@ -152,6 +161,6 @@ export function formatPrice(divine: number | null, rates: Rates, currency: Curre
     return v >= 100 ? rounded.toFixed(0) : v >= 10 ? rounded.toFixed(1) : v >= 1 ? rounded.toFixed(2) : String(rounded)
   }
   // Дорогое нагляднее в divine, какой бы ни была основная валюта.
-  if (divine >= 1) return `${round(divine)} ${CURRENCIES.divine.short}`
+  if (divine >= 1 || !validRate(perDivine(currency, rates))) return `${round(divine)} ${CURRENCIES.divine.short}`
   return `${round(divine * perDivine(currency, rates))} ${CURRENCIES[currency].short}`
 }

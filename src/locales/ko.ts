@@ -3,6 +3,13 @@ import type { Dictionary } from '../i18n'
 // 게임 용어(종류, 희귀도, 오브, 경로석)는 공식 거래 사이트 한국어판에 맞췄다.
 export const ko: Dictionary = {
   'app.title': 'Exile Filter — Path of Exile 2 아이템 필터 편집기',
+  'rules.upgrade': '저장된 프리셋의 베이스 목록과 PoE 2 1.0 비교',
+  'rules.keep': '현재 목록 유지',
+  'market.incomplete': '가격이 오래되었거나 불완전합니다. 내보내기 전에 확인하세요.',
+  'preview.manual': '특정 아이템 테스트',
+  'preview.identified': '감정됨',
+  'preview.rarity': '희귀도',
+  'config.invalid': '필터를 열 수 없습니다. 설정 형식을 확인하세요.',
   'app.brand': 'Exile Filter',
   'app.disclaimer': '팬 프로젝트입니다. Grinding Gear Games와 무관하며 승인받지 않았습니다.',
   'community.link': 'Discord 커뮤니티',

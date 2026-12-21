@@ -8,3 +8,4 @@ dist-server
 deploy.config.json
 # ключи Discord для разработки (vite.config.ts)
 .env.local
+.env

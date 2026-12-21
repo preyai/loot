@@ -4,11 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build && vite build --ssr server/index.ts --outDir dist-server",
+    "dev": "vite --configLoader runner",
+    "build": "tsc --noEmit && vite build --configLoader runner && vite build --configLoader runner --ssr server/index.ts --outDir dist-server",
     "start": "node dist-server/index.js",
-    "preview": "vite preview",
-    "test": "vitest run",
+    "preview": "vite preview --configLoader runner",
+    "test": "vitest run --configLoader runner",
     "update-bases": "node scripts/update-bases.mjs",
     "deploy": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/deploy.ps1",
     "update-names": "node scripts/update-names.mjs",
@@ -25,11 +25,12 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
+    "jsdom": "^31.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.2",
     "vitest": "^5.0.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   }
 }

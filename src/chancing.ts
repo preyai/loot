@@ -1,7 +1,7 @@
 import { BASE_CLASSES, classesOf, EMPTY_RULE } from './bases'
 import { GEAR_STYLES } from './gearStyles'
 import drops from './data/unique-drops.json'
-import type { T } from './i18n'
+import { LANGUAGES, translator, type T } from './i18n'
 import type { BaseRule, MarketItem, UniqueInfo } from './types'
 
 /**
@@ -61,9 +61,21 @@ export function uniquesByBase(items: MarketItem[]): Map<string, UniqueInfo> {
   return result
 }
 
+/** В старых фильтрах ещё нет source, а цена и язык названия зависят от автора. */
+export function markLegacyChancing(rule: BaseRule): BaseRule {
+  if (rule.source || rule.action !== 'show' || !rule.excludeCorrupted || !rule.bases.length ||
+      rule.rarities.length !== 1 || rule.rarities[0] !== 'Normal') return rule
+  const known = LANGUAGES.some((lang) => {
+    const [before, after] = translator(lang)('rule.chancing').split('{price}')
+    return rule.name.startsWith(before) && rule.name.endsWith(after)
+  })
+  return known ? { ...rule, source: 'chancing' } : rule
+}
+
 export function chancingRule(bases: string[], priceLabel: string, t: T): Omit<BaseRule, 'id'> {
   return {
     ...EMPTY_RULE,
+    source: 'chancing',
     name: t('rule.chancing', { price: priceLabel }),
     classes: classesOf(bases),
     bases,

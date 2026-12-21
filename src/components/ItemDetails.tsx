@@ -95,6 +95,8 @@ export function ItemDetails({ item, title, look, entries, config, onClose }: Pro
     item.sockets > 0 ? t('preview.sockets', { n: item.sockets }) : null,
     item.unidentifiedTier > 0 ? t('preview.modTier', { n: item.unidentifiedTier }) : null,
     item.explicitMods > 0 ? t('preview.mods', { n: item.explicitMods }) : null,
+    item.identified ? t('preview.identified') : null,
+    item.mods?.join(', ') || null,
     item.corrupted ? t('preview.corrupted') : null,
     item.enchanted ? t('preview.enchanted') : null,
   ].filter((line): line is string => line !== null)

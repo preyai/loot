@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, applySaved, discordUrl, type CatalogEntry, setActive, shareUrl, snapshotOf, useAccount, useActiveFilter, type FilterSummary } from '../account'
+import { validConfig } from '../configValidation'
 import { useI18n } from '../i18n-react'
 import type { UpdateConfig } from '../store'
 import type { Config } from '../types'
@@ -92,6 +93,7 @@ export function FiltersView({ config, update }: Props) {
     run(async () => {
       setConfirming(null)
       const saved = await api.get(id)
+      if (!validConfig(saved.config)) throw new Error(t('config.invalid'))
       const next = applySaved(config, saved.config)
       update(() => next)
       setActive({ id: saved.id, name: saved.name, saved: snapshotOf(next) })
@@ -122,6 +124,7 @@ export function FiltersView({ config, update }: Props) {
     run(async () => {
       setConfirming(null)
       const shared = await api.shared(entry.shareCode!)
+      if (!validConfig(shared.config)) throw new Error(t('config.invalid'))
       update((c) => applySaved(c, shared.config))
       setActive(null)
     })

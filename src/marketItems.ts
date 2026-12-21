@@ -1,4 +1,4 @@
-import type { MarketItem } from './types'
+import type { Config, MarketItem } from './types'
 
 /** 1.0.0c: кеши рынка и сохранённые фильтры могут ещё содержать старые имена. */
 export const FORGEMARK_RENAMES = {
@@ -14,14 +14,22 @@ export function oldMarketName(name: string): string | undefined {
   return renames.find(([, canonical]) => canonical === name)?.[0]
 }
 
-export function migrateMarketPreferences<T>(entries: Record<string, T> | undefined): Record<string, T> {
-  const result = { ...entries }
+export function migrateMarketPreferences(stored: Partial<Config>) {
+  const overrides = { ...stored.overrides }
+  const itemStyles = { ...stored.itemStyles }
+  const itemStacks = { ...stored.itemStacks }
   for (const [oldName, newName] of renames) {
-    if (!Object.hasOwn(result, oldName)) continue
-    if (!Object.hasOwn(result, newName)) result[newName] = result[oldName]
-    delete result[oldName]
+    // Новая настройка относится ко всему предмету. Старый стиль мог бы отменить явное скрытие.
+    if (![overrides, itemStyles, itemStacks].some((map) => Object.hasOwn(map, newName))) {
+      if (overrides[oldName]) overrides[newName] = overrides[oldName]
+      if (itemStyles[oldName]) itemStyles[newName] = itemStyles[oldName]
+      if (itemStacks[oldName]) itemStacks[newName] = itemStacks[oldName]
+    }
+    delete overrides[oldName]
+    delete itemStyles[oldName]
+    delete itemStacks[oldName]
   }
-  return result
+  return { overrides, itemStyles, itemStacks }
 }
 
 export function normalizeMarketItems(items: MarketItem[]): MarketItem[] {

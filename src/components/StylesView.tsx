@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG } from '../defaults'
+import { validRates } from '../marketHealth'
 import { keyOf } from '../i18n'
 import { useI18n } from '../i18n-react'
 import type { UpdateConfig } from '../store'
@@ -50,7 +51,7 @@ export function StylesView({ config, update, snapshot }: Props) {
         <h2>{t('styles.thresholds')}</h2>
         <p className="note">
           {t('styles.thresholdsNote')}
-          {rates &&
+          {rates && validRates(rates) &&
             ` ${t('styles.rates', { exalted: Math.round(perDivine('exalted', rates)), chaos: perDivine('chaos', rates).toFixed(1) })}`}
         </p>
         <ThresholdFields thresholds={config.thresholds} onChange={(thresholds) => update((c) => ({ ...c, thresholds }))} config={config} snapshot={snapshot} />

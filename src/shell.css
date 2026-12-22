@@ -116,7 +116,7 @@ input[type='search'] {
 }
 .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 10px; min-height: 78px }
 .brand { display: flex; align-items: center; gap: 11px; color: #fff; font-size: 20px; font-weight: 680; letter-spacing: -.6px; text-decoration: none }
-.brand svg { color: var(--accent) }
+.brand img { flex: none; filter: drop-shadow(0 2px 4px #0008) }
 .sidebar nav { margin: 10px 0 26px; display: grid; gap: 3px }
 .sidebar nav a, .sidebar summary, .sidebar .community-link {
   display: flex;

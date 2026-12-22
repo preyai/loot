@@ -42,6 +42,7 @@ import { GradeSelect, RatingBadge, RatingsPanel } from './RatingsPanel'
 import { ItemLabel, RARITY_TEXT } from './ItemLabel'
 import { StyleFields } from './StyleFields'
 import { EnglishName } from './ItemName'
+import { PresetIcon } from './PresetIcon'
 
 const toggle = <V,>(list: V[], value: V) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value])
 const percent = (share: number) => `${(share * 100).toFixed(1)}%`
@@ -735,7 +736,8 @@ export function BasesView({ config, update, snapshot }: Props) {
           </p>
           <div className="presets">
             {RULE_PRESETS.map((preset) => (
-              <article key={preset.id} className="preset">
+              <article key={preset.id} className="preset" data-level={preset.id}>
+                <PresetIcon id={preset.id} />
                 <h3>{t(keyOf('preset', `${preset.id}.title`))}</h3>
                 <p>{t(keyOf('preset', `${preset.id}.summary`))}</p>
                 {compare && (

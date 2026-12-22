@@ -864,6 +864,7 @@ label.button-like:hover {
     transform 0.15s;
 }
 
+.panel .preset-icon { width: 44px; height: 44px; margin-bottom: 6px }
 .panel .preset > button { margin-top: auto }
 
 .preset h3 {

@@ -42,9 +42,7 @@ export function Navigation({ route, config, counts, activeName, close }: Props) 
     <aside className="sidebar">
       <div className="brand-row">
         <a className="brand" href="#/start" onClick={close}>
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
-            <path d="M1 4h30l-5.5 6h-19zM7 13h18l-5 5h-8zm6 8h6l-6 8z" />
-          </svg>
+          <img src="/favicon-96x96.png" width="44" height="44" alt="" />
           {t('app.brand')}
         </a>
         {close && <button className="menu-toggle" onClick={close} aria-label={t('filters.cancel')}><Icon name="close" /></button>}

@@ -12,6 +12,9 @@ import { applyLevel, recombinatorRules, RULE_PRESETS } from './presets'
 import type { Config, MarketSnapshot } from './types'
 
 const KEY = 'loot-filter-editor:config'
+// В jsdom нет прокрутки. Отслеживаем её вызов после перемещения предмета между тирами.
+const scrollIntoView = vi.fn()
+Element.prototype.scrollIntoView = scrollIntoView
 const t = translator('en')
 const leagues = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
 const market = (league: string) => ({
@@ -29,6 +32,7 @@ const select = async (target: HTMLSelectElement, value: string) => {
 const button = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!
 let root: Root
 beforeEach(() => {
+  scrollIntoView.mockClear()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   document.body.innerHTML = '<div id="root"></div>'
   root = createRoot(document.getElementById('root')!)
@@ -143,7 +147,7 @@ it('позволяет сравнить режимы и требует подт�
   expect(button('.save-row .primary').disabled).toBe(false)
 })
 
-it('раскрывает нужную группу навигации при переходе из предпросмотра', async () => {
+it('раскрывает группу по ссылке и прокручивает к предмету после смены тира', async () => {
   vi.stubGlobal('fetch', async (url: string) => {
     if (url === '/api/leagues') return Response.json(leagues)
     if (url.includes('/api/market')) return Response.json(market('A'))
@@ -161,8 +165,12 @@ it('раскрывает нужную группу навигации при п�
   const picker = document.querySelector<HTMLSelectElement>('.tier-picker select')!
   await select(picker, 'hide')
   expect(Object.values(saved().overrides)).toEqual(['hide'])
+  await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+  expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('[data-tier=hide] .item'))
   await select(document.querySelector('.tier-picker select')!, '')
   expect(saved().overrides).toEqual({})
+  await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2))
+  expect(scrollIntoView.mock.contexts[1]).toBe(document.querySelector('[data-tier=S] .item'))
 })
 
 it('предупреждает о неполных ценах, не даёт применить пресет без данных об униках', async () => {

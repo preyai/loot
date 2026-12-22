@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { EMPTY_RULE } from '../bases'
+import { BASE_CLASSES, EMPTY_RULE } from '../bases'
 import { DEFAULT_CONFIG } from '../defaults'
 import { baseRuleBlock } from '../filter'
 import { translator } from '../i18n'
@@ -124,4 +124,76 @@ it('открывает одиночный шаблон как черновик �
   await act(() => { find('dialog').dispatchEvent(new Event('cancel', { cancelable: true })) })
   expect(document.querySelector('dialog')).toBeNull()
   expect(config.baseRules).toHaveLength(0)
+})
+
+it('показывает действие, конкретную базу, условия и состояние правила без редактора', async () => {
+  await start({
+    ...EMPTY_RULE, id: 'hide', name: 'Custom', action: 'hide', classes: ['Belts', 'Bows'],
+    bases: ['Heavy Belt'], rarities: ['Rare'], minItemLevel: 82,
+  })
+  expect(find('.rule-action').textContent).toBe(t('rules.hides'))
+  expect(find('.scope-names').textContent).toBe('Heavy Belt')
+  expect(find('.rule-conditions').textContent).toBe('rare · item level 82+')
+  expect(document.querySelector('button.rule-scope')).toBeNull()
+  await click('.rule > header > input')
+  expect(find('.rule--off .badge').textContent).toBe(t('rules.off'))
+  expect(document.querySelector('dialog')).toBeNull()
+})
+
+const bows = BASE_CLASSES.find((c) => c.name === 'Bows')!.bases.map((b) => b.name)
+
+it('раскрывает весь класс в списке и сохраняет переход в редактор по названию', async () => {
+  const rule = { ...EMPTY_RULE, id: 'all', name: 'Custom', classes: ['Bows'] }
+  await start(rule)
+  expect(find('.rule-action').textContent).toBe(t('rules.shows'))
+  expect(find('.scope-label').textContent).toBe(`All bases (${bows.length})`)
+  expect(find('.scope-names').textContent).toBe('Bows')
+  await fill('.rule-filter input', bows[3])
+  expect(find('.scope-names mark').textContent).toBe(bows[3])
+  await click('button.rule-scope')
+  expect(find('.rule-scope').getAttribute('aria-expanded')).toBe('true')
+  expect(document.querySelectorAll('.scope-list li')).toHaveLength(bows.length)
+  expect(find('.scope-list li:first-child mark').textContent).toBe(bows[3])
+  expect(document.querySelector('dialog')).toBeNull()
+  await click('button.rule-scope')
+  expect(document.querySelector('.scope-list')).toBeNull()
+  expect(config.baseRules).toEqual([rule])
+  await click('.rule-summary')
+  expect(find<HTMLInputElement>('.rule-name').value).toBe(rule.name)
+})
+
+it('показывает примеры из разных групп, а при поиске выводит найденную базу первой', async () => {
+  const boots = BASE_CLASSES.find((c) => c.name === 'Boots')!.bases[0].name
+  const bases = [...bows.slice(0, 4), boots, 'Heavy Belt']
+  await start({ ...EMPTY_RULE, id: 'some', name: 'Custom', classes: ['Bows', 'Boots', 'Belts'], bases: [...bases] })
+  expect(find('.scope-names').textContent).toContain(boots)
+  expect(find('.scope-names').textContent).toContain('Heavy Belt')
+  expect(find('.scope-extra').textContent?.trim()).toBe('+3')
+  await fill('.rule-filter input', bows[3])
+  expect(find('.scope-names mark').textContent).toBe(bows[3])
+  await click('button.rule-scope')
+  expect(document.querySelectorAll('.scope-list h4')).toHaveLength(3)
+  const displayed = [...document.querySelectorAll('.scope-list li')].map((li) => li.textContent)
+  expect(displayed[0]).toBe(bows[3])
+  expect(displayed.sort()).toEqual([...bases].sort())
+  expect(config.baseRules[0].bases).toEqual(bases)
+  expect(document.querySelector('dialog')).toBeNull()
+})
+
+it('учитывает выбранный класс при поиске по базе и сохраняет исходные номера', async () => {
+  await start(
+    { ...EMPTY_RULE, id: 'one', name: 'Custom', classes: ['Bows', 'Belts'], bases: ['Heavy Belt'] },
+    { ...EMPTY_RULE, id: 'two', name: 'Other', classes: ['Bows', 'Belts'] },
+  )
+  const select = find<HTMLSelectElement>('.rule-filter select')
+  await act(() => {
+    select.value = 'Bows'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(document.querySelectorAll('.rule')).toHaveLength(1)
+  expect(find('.rule > header > .count').textContent).toBe('№ 2')
+  await fill('.rule-filter input', 'Heavy Belt')
+  expect(document.querySelectorAll('.rule')).toHaveLength(0)
+  await fill('.rule-filter input', bows[0])
+  expect(find('.scope-names mark').textContent).toBe(bows[0])
 })

@@ -10,20 +10,66 @@
 .rule-filter input { flex: 1 1 280px }
 .rule-filter select { width: 246px; max-width: 100% }
 .rule-filter :is(input, select) { height: 40px; background-color: var(--panel) }
-.base-rules .rule { margin-bottom: 9px; padding: 12px 14px }
-.rule > header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap }
-.rule > header > .count { min-width: 32px }
-.rule > header > .ground { min-height: 32px; max-width: 100%; padding: 2px 6px }
+.base-rules .rule { margin-bottom: 9px; padding: 10px 15px 13px }
+.rule > header {
+  display: grid;
+  grid-template-columns: auto minmax(38px, max-content) 17px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "grip order enabled heading sample tools"
+    ". . . scope scope scope"
+    ". . . conditions conditions conditions"
+    ". . . list list list";
+  align-items: center;
+  column-gap: 12px;
+}
+.rule > header > .rule-grip { grid-area: grip }
+.rule > header > .count { grid-area: order; white-space: nowrap }
+.rule > header > input { grid-area: enabled }
+.rule > header > .ground { grid-area: sample; min-height: 32px; max-width: 100%; padding: 2px 6px }
+.rule > header > .actions { grid-area: tools; gap: 4px; justify-content: flex-end }
+.rule-heading { grid-area: heading; display: flex; gap: 11px; align-items: center }
+.rule-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0 }
 .rule .rule-summary {
-  flex: 1; min-width: 155px; flex-direction: column; align-items: flex-start; text-align: left;
-  background: none; border: 0; padding: 0; gap: 3px; overflow-wrap: anywhere;
+  justify-content: flex-start; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 580;
+  text-align: left; overflow-wrap: anywhere;
 }
 .rule .rule-summary:hover:not(:disabled) { background: none; color: var(--accent) }
-.rule-summary strong { font-size: 15px; font-weight: 570 }
-.rule-summary .count { text-align: left; font-weight: 400 }
-.rule--off .rule-summary, .rule--off .ground { opacity: .55 }
-.rule > header .actions { gap: 4px; margin-left: auto }
+.rule-action {
+  display: inline-flex; gap: 6px; align-items: center; flex: none; padding: 3px 8px; border-radius: 6px;
+  font-size: 12px; font-weight: 570; color: #85dcb4; background: #4fd89814;
+}
+.rule-action[data-action='hide'] { color: #ff9a94; background: #ff776419 }
+.rule--off .rule-action { background: #2b2e33; color: #b7bac2 }
+.rule--off :is(.rule-summary, .ground, .rule-scope, .rule-conditions) { opacity: .63 }
+.rule-conditions { grid-area: conditions; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere }
 .rule-edit { font-size: 13px; min-height: 34px; margin-right: 4px }
+
+.rule .rule-scope {
+  grid-area: scope; display: flex; gap: 8px; align-items: baseline; justify-self: start; max-width: 100%;
+  text-align: left; padding: 2px 0; border: 0; background: none; font-size: 13px; line-height: 1.45; font-weight: 450;
+}
+.rule .rule-scope:hover:not(:disabled) { background: none }
+.scope-label { flex: none; color: #a3a8b4 }
+.scope-names { color: #e2e4e9; overflow-wrap: anywhere }
+.scope-extra { margin-left: 4px; white-space: nowrap; font-size: 12px; font-weight: 550; color: var(--gold) }
+.rule-scope .icon { align-self: center; color: #a3a8b4 }
+button.rule-scope:hover :is(.scope-label, .icon), button.rule-scope[aria-expanded=true] :is(.scope-label, .icon) { color: var(--accent) }
+.rule mark { color: #ffbe89; background: var(--tint); padding: 2px 4px; border-radius: 4px }
+.scope-names > mark { margin-left: 8px }
+.scope-list {
+  grid-area: list; margin-top: 12px; padding: 14px 16px; max-height: min(340px, 42dvh); overflow: auto;
+  background: var(--inset); border: 1px solid var(--line); border-radius: 9px; scrollbar-width: thin;
+}
+.scope-list > div + div { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line) }
+.scope-list h4 { display: flex; gap: 7px; align-items: baseline; margin: 0 0 6px; font-size: 13px; font-weight: 600 }
+.scope-list ul {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 5px 16px;
+  margin: 0; padding: 0; list-style: none; font-size: 13px; color: #c4c7ce; overflow-wrap: anywhere;
+}
+@media (min-width: 761px) and (max-width: 1190px) {
+  .rule > header { column-gap: 8px }
+  .rule > header .rule-edit { font-size: 0; gap: 0; width: 34px; padding: 0 }
+}
 button.icon-btn { width: 34px; height: 34px; padding: 0; color: #b6bac5; background: transparent; border-color: transparent; flex: none }
 
 /* Отдельный черновик с постоянно доступными отменой и сохранением. */
@@ -127,11 +173,28 @@ span.base-icon { display: grid; place-items: center; color: var(--muted) }
   .rule-tools { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
   .rule-tools button { padding: 8px; justify-content: space-between; text-align: left; overflow-wrap: anywhere }
   .rule-filter .check, .rule-filter select { width: 100% }
-  .rule > header { gap: 8px }
-  .rule > header .rule-summary { flex-basis: calc(100% - 104px); min-width: 120px }
-  .rule > header .actions { gap: 2px }
+  .base-rules .rule { padding: 12px }
+  .rule > header {
+    grid-template-columns: auto auto 17px minmax(0,1fr);
+    grid-template-areas:
+      "grip order enabled action"
+      "title title title title"
+      "scope scope scope scope"
+      "conditions conditions conditions conditions"
+      "list list list list"
+      "sample sample sample tools";
+    column-gap: 9px;
+  }
+  .rule-heading { display: contents }
+  .rule-action { grid-area: action; justify-self: end; max-width: 100%; overflow-wrap: anywhere }
+  .rule-title { grid-area: title; margin: 9px 0 3px }
+  .rule > header > .ground { margin-top: 9px; justify-self: start; min-width: 0 }
+  .rule > header .actions { margin-top: 9px; gap: 2px }
   .rule > header .rule-edit { font-size: 12px; padding-inline: 8px; gap: 5px }
   .rule > header .icon-btn { width: 30px }
+  .rule .rule-scope { gap: 6px; font-size: 12px }
+  .scope-label { max-width: min(42vw, 154px); overflow-wrap: anywhere }
+  .scope-list { padding: 10px 12px }
   .rule-editor { --pad: 16px; height: 100dvh; width: 100vw; border: 0; border-radius: 0 }
   .editor-top { padding-top: 12px }
   .editor-top header { margin-bottom: 10px }

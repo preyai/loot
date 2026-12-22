@@ -173,19 +173,11 @@ export const EMPTY_RULE: Omit<BaseRule, 'id' | 'name'> = {
   tier: 'C',
 }
 
-/** Правило одной строкой, как его прочёл бы человек. */
-export function describeRule(rule: BaseRule, t: T): string {
+/** Редкость и ограничения без перечня баз и оформления. */
+export function describeConditions(rule: BaseRule, t: T): string[] {
   const all = rule.rarities.length === 0 || rule.rarities.length === RARITIES.length
-  const scope = rule.bases.length
-    ? t('desc.bases', { n: rule.bases.length })
-    : rule.classes.length === 0
-      ? t('desc.noClasses')
-      : rule.classes.length <= 3
-        ? rule.classes.map((name) => t(keyOf('class', name))).join(', ')
-        : t('desc.classes', { n: rule.classes.length })
   return [
     all ? t('desc.anyRarity') : rule.rarities.map((r) => t(keyOf('rarityLower', r))).join(t('desc.and')),
-    scope,
     rule.minItemLevel > 0 && t('desc.itemLevel', { n: rule.minItemLevel }),
     rule.minQuality > 0 && t('desc.quality', { n: rule.minQuality }),
     rule.minSockets > 0 && t('desc.sockets', { n: rule.minSockets }),
@@ -196,10 +188,21 @@ export function describeRule(rule: BaseRule, t: T): string {
       t('desc.mods', { n: rule.minMods, list: rule.mods.slice(0, 3).join(', ') + (rule.mods.length > 3 ? ' …' : '') }),
     rule.minAreaLevel > 0 && t('desc.area', { n: rule.minAreaLevel }),
     rule.maxAreaLevel > 0 && t('desc.areaTo', { n: rule.maxAreaLevel }),
-    rule.action === 'show' && rule.style && t('desc.customStyle'),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter((part): part is string => !!part)
+}
+
+/** Правило одной строкой, как его прочёл бы человек. */
+export function describeRule(rule: BaseRule, t: T): string {
+  const [rarity, ...conditions] = describeConditions(rule, t)
+  const scope = rule.bases.length
+    ? t('desc.bases', { n: rule.bases.length })
+    : rule.classes.length === 0
+      ? t('desc.noClasses')
+      : rule.classes.length <= 3
+        ? rule.classes.map((name) => t(keyOf('class', name))).join(', ')
+        : t('desc.classes', { n: rule.classes.length })
+  if (rule.action === 'show' && rule.style) conditions.push(t('desc.customStyle'))
+  return [rarity, scope, ...conditions].join(' · ')
 }
 
 /** С какой доли персонажей база считается популярной. */

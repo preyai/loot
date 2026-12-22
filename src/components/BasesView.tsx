@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BASE_POPULARITY_ENABLED } from '../popularityAvailability'
-import { BASE_CLASSES, describeRule, EMPTY_RULE, moveItem, POPULAR_SHARE, popularRule, ruleStyle, RULE_TEMPLATES } from '../bases'
+import { BASE_CLASSES, describeConditions, EMPTY_RULE, moveItem, POPULAR_SHARE, popularRule, ruleStyle, RULE_TEMPLATES } from '../bases'
 import { uniquesByBase } from '../chancing'
 import { keyOf } from '../i18n'
 import { useFocus } from '../focus'
 import { useI18n } from '../i18n-react'
 import { applyPreset, insertRules, recombinatorRules, RULE_PRESETS, type RulePreset } from '../presets'
 import { useExceptionalScan, type UpdateConfig } from '../store'
-import { ruleBases, ruleConflicts, type RuleConflict } from '../ruleConflicts'
+import { ruleConflicts, type RuleConflict } from '../ruleConflicts'
 import { usePresetInputs } from '../usePresetInputs'
 import { formatPrice } from '../tiering'
 import type { BaseRule, Config, MarketSnapshot } from '../types'
@@ -16,10 +16,13 @@ import { RatingsPanel } from './RatingsPanel'
 import { ItemLabel } from './ItemLabel'
 import { PresetIcon } from './PresetIcon'
 import { Icon } from './Icon'
-import { classTitle, type BaseContext } from './BasePicker'
+import type { BaseContext } from './BasePicker'
 import { rarityText, RuleEditor } from './RuleEditor'
+import { RuleScope, ruleGroups, scopeSearch } from './RuleScope'
 
 interface CardProps {
+  groups: ReturnType<typeof ruleGroups>
+  search: ReturnType<typeof scopeSearch>
   rule: BaseRule
   index: number
   total: number
@@ -47,8 +50,10 @@ interface DragState {
   end: () => void
 }
 
-function RuleCard({ rule, index, total, config, onEdit, onCopy, onToggle, onMove, drag, conflict, onShow }: CardProps) {
+function RuleCard({ rule, groups, search, index, total, config, onEdit, onCopy, onToggle, onMove, drag, conflict, onShow }: CardProps) {
   const { t } = useI18n()
+  const show = rule.action === 'show'
+  const active = rule.enabled && rule.classes.length > 0
   const cardRef = useRef<HTMLElement>(null)
   const dropSide = drag.target?.id === rule.id && drag.dragging !== rule.id ? (drag.target.after ? 'after' : 'before') : null
 
@@ -56,7 +61,7 @@ function RuleCard({ rule, index, total, config, onEdit, onCopy, onToggle, onMove
     <section
       ref={cardRef}
       data-focus={rule.id}
-      className={['panel rule', !rule.enabled && 'rule--off', drag.dragging === rule.id && 'rule--dragging', dropSide && `rule--drop-${dropSide}`]
+      className={['panel rule', !active && 'rule--off', drag.dragging === rule.id && 'rule--dragging', dropSide && `rule--drop-${dropSide}`]
         .filter(Boolean)
         .join(' ')}
       onDragOver={(e) => {
@@ -98,16 +103,25 @@ function RuleCard({ rule, index, total, config, onEdit, onCopy, onToggle, onMove
           checked={rule.enabled}
           onChange={onToggle}
         />
-        <button className="rule-summary" onClick={onEdit} aria-haspopup="dialog">
-          <strong>{rule.name} {rule.source === 'trade' && <span className="badge">{t('rules.fromTrade')}</span>}</strong>
-          <span className="count">{describeRule(rule, t)}</span>
-        </button>
-        {rule.action === 'show' ? (
+        <div className="rule-heading">
+          <span className="rule-action" data-action={rule.action}>
+            <Icon name={show ? 'preview' : 'hide'} size={15} />
+            {t(show ? 'rules.shows' : 'rules.hides')}
+          </span>
+          <div className="rule-title">
+            <button className="rule-summary" onClick={onEdit} aria-haspopup="dialog">{rule.name}</button>
+            {!rule.enabled && <span className="badge">{t('rules.off')}</span>}
+            {rule.source === 'trade' && <span className="badge">{t('rules.fromTrade')}</span>}
+          </div>
+        </div>
+        <RuleScope groups={groups} explicit={rule.bases.length > 0} search={search} />
+        <span className="rule-conditions">{describeConditions(rule, t).join(' · ')}</span>
+        {show && (
           <div className="ground">
             <ItemLabel name={rule.style ? t('rules.customLabel') : t('tier.label', { tier: rule.tier })}
               style={ruleStyle(rule, config.tiers)} fallbackText={rarityText(rule)} />
           </div>
-        ) : <span className="badge">{t('rules.hideBadge')}</span>}
+        )}
         <div className="actions">
           <button className="rule-edit" onClick={onEdit} aria-haspopup="dialog">
             <Icon name="edit" size={15} />{t('rules.edit')}
@@ -145,19 +159,12 @@ interface Props {
   snapshot: MarketSnapshot | null
 }
 
-/** Касается ли правило вещей этого класса: класс выбран, а если выбраны базы — хоть одна из этого класса. */
-function touchesClass(rule: BaseRule, className: string): boolean {
-  if (!rule.classes.includes(className)) return false
-  if (!rule.bases.length) return true
-  const bases = new Set(BASE_CLASSES.find((c) => c.name === className)?.bases.map((base) => base.name) ?? [])
-  return rule.bases.some((base) => bases.has(base))
-}
-
 const TOOLS = ['rules.presets', 'rating.title', 'exceptional.title', 'rules.templates'] as const
 type Tool = (typeof TOOLS)[number]
 
 export function BasesView({ config, update, snapshot }: Props) {
-  const { t, locale, name } = useI18n()
+  const i18n = useI18n()
+  const { t, locale } = i18n
   const rates = snapshot?.rates ?? null
   const { popularity, shares, chancing, ready } = usePresetInputs(config, snapshot)
   const popular = BASE_POPULARITY_ENABLED && shares ? popularRule(shares, t) : null
@@ -200,13 +207,8 @@ export function BasesView({ config, update, snapshot }: Props) {
   const copy = ({ source: _source, ...rule }: BaseRule) =>
     addRule({ ...rule, enabled: true, name: t('rules.copyName', { name: rule.name }) })
   const needle = query.trim().toLowerCase()
-  const matches = (rule: BaseRule) => {
-    if (classFilter && !touchesClass(rule, classFilter)) return false
-    if (!needle) return true
-    const includes = (value: string) => value.toLowerCase().includes(needle)
-    return includes(rule.name) || rule.classes.some((id) => includes(id) || includes(classTitle(t, id)))
-      || [...ruleBases(rule)].some((id) => includes(id) || includes(name(id)))
-  }
+  const search = useMemo(() => scopeSearch(needle, classFilter, i18n), [needle, classFilter, i18n])
+  const { matches } = search
   const insert = (added: BaseRule[]) => {
     setRules((rules) => insertRules(rules, added))
     setTool(null)
@@ -233,9 +235,8 @@ export function BasesView({ config, update, snapshot }: Props) {
   }
 
   const conflicts = useMemo(() => ruleConflicts(config.baseRules), [config.baseRules])
-  const shownRules = config.baseRules
-    .map((rule, index) => ({ rule, index }))
-    .filter(({ rule }) => matches(rule))
+  const rows = useMemo(() => config.baseRules.map((rule, index) => ({ rule, index, groups: ruleGroups(rule) })), [config.baseRules])
+  const shownRules = rows.filter(({ rule, groups }) => matches(rule, groups))
   /** К правилу по номеру: если фильтр его прячет — фильтр снимается. */
   const showRule = (index: number) => {
     const target = config.baseRules[index]
@@ -362,7 +363,7 @@ export function BasesView({ config, update, snapshot }: Props) {
             <select value={classFilter ?? ''} onChange={(e) => setClassFilter(e.target.value || null)}>
               <option value="">{t('rules.filterAll', { n: config.baseRules.length })}</option>
               {BASE_CLASSES.map(({ name: className }) => {
-                const n = config.baseRules.filter((rule) => touchesClass(rule, className)).length
+                const n = rows.filter(({ groups }) => groups.has(className)).length
                 return <option key={className} value={className}>{t(keyOf('class', className))} ({n})</option>
               })}
             </select>
@@ -374,10 +375,12 @@ export function BasesView({ config, update, snapshot }: Props) {
       {classFilter && !needle && shownRules.length === 0 && <p className="note">{t('rules.filterEmpty', { section: t('rules.rest') })}</p>}
 
       {needle && !shownRules.length && <p className="note">{t('items.notFound')}</p>}
-      {shownRules.map(({ rule, index }) => (
+      {shownRules.map(({ rule, groups, index }) => (
         <RuleCard
           key={rule.id}
           rule={rule}
+          groups={groups}
+          search={search}
           index={index}
           total={config.baseRules.length}
           config={config}

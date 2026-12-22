@@ -17,6 +17,7 @@ import {
   type Visibility,
 } from '../types'
 import { isUnhideable } from '../unhideable'
+import { Icon } from './Icon'
 import { ItemLabel } from './ItemLabel'
 import { StyleFields } from './StyleFields'
 import { StyleRow } from './StyleRow'
@@ -67,15 +68,6 @@ function StackIcon() {
       <ellipse cx="7" cy="10.5" rx="5" ry="2" fill="none" stroke="currentColor" strokeWidth="1.2" />
       <ellipse cx="7" cy="7" rx="5" ry="2" fill="none" stroke="currentColor" strokeWidth="1.2" />
       <ellipse cx="7" cy="3.5" rx="5" ry="2" fill="none" stroke="currentColor" strokeWidth="1.2" />
-    </svg>
-  )
-}
-
-/** Корзина на кнопке «скрыть предмет»: крестик читался как «закрыть», а не как «выбросить из показа». */
-function TrashIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.6 6.8v4M9.4 6.8v4" />
     </svg>
   )
 }
@@ -380,26 +372,26 @@ export function SectionView({ section, snapshot, config, update }: Props) {
                       {formatPrice(item.divine, snapshot.rates, config.currency, t)}
                     </span>
                     <div className="tier-picker" role="group" aria-label={t('items.tierFor', { name: name(item.name) })}>
-                      <button
-                        className={override === undefined && !own ? 'active' : ''}
-                        title={t('items.autoHint')}
-                        onClick={() => setTier(key, null)}
+                      <select
+                        aria-label={t('items.tierFor', { name: name(item.name) })}
+                        value={own ? 'custom' : override ?? ''}
+                        onChange={(event) => {
+                          const value = event.target.value
+                          setTier(key, value ? value as TierChoice : null)
+                          setEditing(null)
+                          scrollToItem(key)
+                        }}
                       >
-                        {t('items.auto')}
-                      </button>
-                      {CHOICES.map((c) => (
-                        <button
-                          key={c}
-                          className={override === c && !own ? 'active' : ''}
-                          title={c === 'hide' ? t('items.hide') : t(keyOf('tier', c))}
-                          onClick={() => setTier(key, c)}
-                        >
-                          {c === 'hide' ? <TrashIcon /> : c}
-                        </button>
-                      ))}
+                        {own && <option value="custom" disabled>{t('group.custom')}</option>}
+                        <option value="" title={t('items.autoHint')}>{t('items.auto')}</option>
+                        {CHOICES.map((c) => (
+                          <option key={c} value={c}>{c === 'hide' ? t('items.hide') : t(keyOf('tier', c))}</option>
+                        ))}
+                      </select>
                       <button
                         className={config.itemStacks[key] ? 'active' : ''}
                         disabled={maxStack(item.name) < 2}
+                        aria-label={t('items.stackManual')}
                         title={maxStack(item.name) < 2 ? t('items.stackUnstackable') : t('items.stackManual')}
                         aria-expanded={stacking === key}
                         onClick={() => setStacking(stacking === key ? null : key)}
@@ -408,6 +400,7 @@ export function SectionView({ section, snapshot, config, update }: Props) {
                       </button>
                       <button
                         className={own ? 'active' : ''}
+                        aria-label={t('items.customStyle')}
                         title={t('items.customStyle')}
                         aria-expanded={editing === key}
                         onClick={() => {
@@ -420,7 +413,7 @@ export function SectionView({ section, snapshot, config, update }: Props) {
                           setEditing(editing === key ? null : key)
                         }}
                       >
-                        ✎
+                        <Icon name="styles" size={16} />
                       </button>
                     </div>
                     {stacking === key && (

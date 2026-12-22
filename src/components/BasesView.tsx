@@ -58,18 +58,14 @@ const ALL_TAB = '*'
 /** Значение в списке «в стиле тира», означающее своё оформление правила. */
 const CUSTOM = 'custom'
 
-/** Сколько иконок баз показывать в свёрнутом правиле; остальные сворачиваются в «+N». */
-const SUMMARY_ICONS = 12
-
-function BaseIcon({ name, large }: { name: string; large?: boolean }) {
+function BaseIcon({ name }: { name: string }) {
   const title = useI18n().name(name)
   const url = baseIconUrl(name)
-  const className = large ? 'base-icon base-icon--large' : 'base-icon'
   // Пустое место того же размера держит сетку ровной, когда иконки нет или она не загрузилась.
-  if (!url) return <span className={className} />
+  if (!url) return <span className="base-icon" />
   return (
     <img
-      className={className}
+      className="base-icon"
       src={url}
       alt=""
       title={title}
@@ -217,7 +213,7 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
             {bases.map((b) => (
               <label key={b.name} className="base-card">
                 <input type="checkbox" checked={selected.has(b.name)} onChange={() => toggleBase(b.name)} />
-                <BaseIcon name={b.name} large />
+                <BaseIcon name={b.name} />
                 <RatingBadge base={b} />
                 <span className="base-card-name">{name(b.name)}</span>
                 <EnglishName name={b.name} />
@@ -314,6 +310,8 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
   }, [justAdded])
   // Список баз длинный — рисуем его, только пока он раскрыт.
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [classesOpen, setClassesOpen] = useState(!rule.classes.length)
+  const [styleOpen, setStyleOpen] = useState(false)
   const set = <K extends keyof BaseRule>(key: K, value: BaseRule[K]) => onChange({ ...rule, [key]: value })
 
   const setClasses = (classes: string[]) => {
@@ -408,14 +406,6 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
               {rule.name} {rule.source === 'trade' && <span className="badge">{t('rules.fromTrade')}</span>}
             </strong>
             <span className="count">{describeRule(rule, t)}</span>
-            {covered.length > 0 && (
-              <div className="base-icons">
-                {covered.slice(0, SUMMARY_ICONS).map((base) => (
-                  <BaseIcon key={base} name={base} />
-                ))}
-                {covered.length > SUMMARY_ICONS && <span className="count">+{covered.length - SUMMARY_ICONS}</span>}
-              </div>
-            )}
           </div>
         )}
         {!open &&
@@ -436,7 +426,7 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
           <button disabled={index === total - 1} title={t('rules.down')} onClick={() => onMove(1)}>
             ↓
           </button>
-          <button onClick={() => confirm(t('rules.deleteConfirm', { name: rule.name })) && onDelete()}>{t('rules.delete')}</button>
+          {open && <button className="danger" onClick={() => confirm(t('rules.deleteConfirm', { name: rule.name })) && onDelete()}>{t('rules.delete')}</button>}
         </div>
       </header>
       {conflict && (
@@ -467,8 +457,10 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
                     onChange={(e) => {
                       const { style: _own, ...rest } = rule
                       // Своё оформление начинается с копии стиля текущего тира: править проще, чем собирать с нуля.
-                      if (e.target.value === CUSTOM) onChange({ ...rule, style: structuredClone(config.tiers[rule.tier]) })
-                      else onChange({ ...rest, tier: e.target.value as TierId })
+                      if (e.target.value === CUSTOM) {
+                        setStyleOpen(true)
+                        onChange({ ...rule, style: structuredClone(config.tiers[rule.tier]) })
+                      } else onChange({ ...rest, tier: e.target.value as TierId })
                     }}
                   >
                     {TIER_IDS.map((tier) => (
@@ -487,9 +479,10 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
           </div>
 
           {rule.action === 'show' && rule.style && (
-            <div className="rule-style">
+            <details className="rule-style" open={styleOpen} onToggle={(e) => setStyleOpen(e.currentTarget.open)}>
+              <summary>{t('rules.customStyle')}</summary>
               <StyleFields id={rule.id} style={rule.style} optionalText onChange={(style) => onChange({ ...rule, style })} />
-            </div>
+            </details>
           )}
 
           <div className="rule-row">
@@ -538,33 +531,39 @@ function RuleCard({ rule, index, total, config, context, onChange, onMove, onDel
           </div>
           {rule.mods.length > 0 && !rule.identified && <p className="note">{t('rules.modsNeedIdentified')}</p>}
 
-          {BASE_GROUPS.map((group) => {
-            const names = BASE_CLASSES.filter((c) => c.group === group).map((c) => c.name)
-            const allSelected = names.every((n) => rule.classes.includes(n))
-            return (
-              <div key={group} className="rule-row chips">
-                <button
-                  className="chip-group"
-                  title={allSelected ? t('rules.clearAll') : t('rules.selectAll')}
-                  onClick={() =>
-                    setClasses(allSelected ? rule.classes.filter((c) => !names.includes(c)) : [...new Set([...rule.classes, ...names])])
-                  }
-                >
-                  {t(keyOf('baseGroup', group))}
-                </button>
-                {names.map((className) => (
+          <details className="rule-classes" open={classesOpen} onToggle={(e) => setClassesOpen(e.currentTarget.open)}>
+            <summary>
+              {t('rules.classes')} ({rule.classes.length})
+              {!classesOpen && rule.classes.length <= 3 && <span className="count">{rule.classes.map((c) => classTitle(t, c)).join(', ')}</span>}
+            </summary>
+            {BASE_GROUPS.map((group) => {
+              const names = BASE_CLASSES.filter((c) => c.group === group).map((c) => c.name)
+              const allSelected = names.every((n) => rule.classes.includes(n))
+              return (
+                <div key={group} className="rule-row chips">
                   <button
-                    key={className}
-                    className="chip"
-                    aria-pressed={rule.classes.includes(className)}
-                    onClick={() => setClasses(toggle(rule.classes, className))}
+                    className="chip-group"
+                    title={allSelected ? t('rules.clearAll') : t('rules.selectAll')}
+                    onClick={() =>
+                      setClasses(allSelected ? rule.classes.filter((c) => !names.includes(c)) : [...new Set([...rule.classes, ...names])])
+                    }
                   >
-                    {classTitle(t, className)}
+                    {t(keyOf('baseGroup', group))}
                   </button>
-                ))}
-              </div>
-            )
-          })}
+                  {names.map((className) => (
+                    <button
+                      key={className}
+                      className="chip"
+                      aria-pressed={rule.classes.includes(className)}
+                      onClick={() => setClasses(toggle(rule.classes, className))}
+                    >
+                      {classTitle(t, className)}
+                    </button>
+                  ))}
+                </div>
+              )
+            })}
+          </details>
 
           {rule.classes.length === 0 ? (
             <p className="note note--error">{t('rules.noClasses')}</p>
@@ -628,6 +627,9 @@ function rarityText(rule: BaseRule) {
   return RARITY_TEXT[rarity]
 }
 
+const TOOLS = ['rules.presets', 'rating.title', 'exceptional.title', 'rules.add'] as const
+type Tool = (typeof TOOLS)[number]
+
 export function BasesView({ config, update, snapshot }: Props) {
   const { t, locale } = useI18n()
   const rates = snapshot?.rates ?? null
@@ -643,6 +645,8 @@ export function BasesView({ config, update, snapshot }: Props) {
     priceOf: (unique) => (rates ? formatPrice(unique.divine, rates, config.currency, t) : ''),
   }
 
+  const [compare, setCompare] = useState(false)
+  const [tool, setTool] = useState<Tool | null>(config.baseRules.length ? null : 'rules.presets')
   const setRules = (change: (rules: BaseRule[]) => BaseRule[]) => update((c) => ({ ...c, baseRules: change(c.baseRules) }))
   // Фильтр списка по классу: только правила, которые касаются вещей этого класса, — в порядке, в каком их проверит игра.
   const [classFilter, setClassFilter] = useState<string | null>(null)
@@ -654,6 +658,7 @@ export function BasesView({ config, update, snapshot }: Props) {
     const rules = drafts.map((draft) => ({ ...draft, id: crypto.randomUUID() }))
     setRules((list) => insertRules(list, rules))
     if (classFilter && !touchesClass(rules[0], classFilter)) setClassFilter(null)
+    setTool(null)
     setAdded(rules[0].id)
   }
   const addRule = (rule: Omit<BaseRule, 'id'>) => addRules([rule])
@@ -663,6 +668,8 @@ export function BasesView({ config, update, snapshot }: Props) {
     const count = config.baseRules.filter((r) => r.source !== 'trade').length
     const title = t(keyOf('preset', `${preset.id}.title`))
     if (count > 0 && !confirm(t('rules.presetConfirm', { title, n: count }))) return
+    setTool(null)
+    setClassFilter(null)
     update((c) => applyPreset(c, preset, shares, t, chancing))
   }
 
@@ -709,98 +716,91 @@ export function BasesView({ config, update, snapshot }: Props) {
       </header>
       <p className="note">{t('rules.note')}</p>
 
-      <section className="panel">
-        <h2>{t('rules.presets')}</h2>
-        <p className="note">
-          {t('rules.presetsNote')}
-          {BASE_POPULARITY_ENABLED && !shares && !popularity.loading && ` ${t('rules.noPopularity')}`}
-        </p>
-        <div className="presets">
-          {RULE_PRESETS.map((preset) => (
-            <article key={preset.id} className="preset">
-              <h3>{t(keyOf('preset', `${preset.id}.title`))}</h3>
-              <p>{t(keyOf('preset', `${preset.id}.summary`))}</p>
-              <ul>
-                {/* Пункты «что входит» записаны в словаре одной строкой через «|». */}
-                {t(keyOf('preset', `${preset.id}.details`))
-                  .split('|')
-                  .map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-              </ul>
-              <button className="primary" disabled={!ready} onClick={() => choosePreset(preset)}>
-                {t('rules.apply')}
+      <div className="actions rule-tools">
+        {TOOLS.map((id) => (
+          <button key={id} aria-expanded={tool === id} onClick={() => setTool(tool === id ? null : id)}>
+            {t(id)}
+          </button>
+        ))}
+      </div>
+      {tool === 'rules.presets' && (
+        <section className="panel">
+          <div className="level-head">
+            <h2>{t('rules.presets')}</h2>
+            <button className="compare" aria-expanded={compare} onClick={() => setCompare(!compare)}>{t('start.compare')}</button>
+          </div>
+          <p className="note">
+            {t('rules.presetsNote')}
+            {BASE_POPULARITY_ENABLED && !shares && !popularity.loading && ` ${t('rules.noPopularity')}`}
+          </p>
+          <div className="presets">
+            {RULE_PRESETS.map((preset) => (
+              <article key={preset.id} className="preset">
+                <h3>{t(keyOf('preset', `${preset.id}.title`))}</h3>
+                <p>{t(keyOf('preset', `${preset.id}.summary`))}</p>
+                {compare && (
+                  <ul>
+                    {t(keyOf('preset', `${preset.id}.details`)).split('|').map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                )}
+                <button disabled={!ready} onClick={() => choosePreset(preset)}>
+                  {t('rules.apply')}
+                </button>
+              </article>
+            ))}
+          </div>
+          {BASE_POPULARITY_ENABLED && <p className="note">{t('rules.presetsFrozen')}</p>}
+        </section>
+      )}
+      <div hidden={tool !== 'rating.title'}>
+        <RatingsPanel onAdd={addRule} />
+      </div>
+      {tool === 'exceptional.title' && (
+        <ExceptionalPanel config={config} update={update} rates={rates} scan={exceptional.scan} loading={exceptional.loading} />
+      )}
+      {tool === 'rules.add' && (
+        <section className="panel">
+          <h2>{t('rules.add')}</h2>
+          <div className="actions">
+            {BASE_POPULARITY_ENABLED && (
+              <button disabled={!popular} onClick={() => popular && addRule(popular)}>
+                {t('template.popular')}
               </button>
-            </article>
-          ))}
-        </div>
-        {BASE_POPULARITY_ENABLED && <p className="note">{t('rules.presetsFrozen')}</p>}
-      </section>
-
-      <RatingsPanel onAdd={addRule} />
-      <ExceptionalPanel config={config} update={update} rates={rates} scan={exceptional.scan} loading={exceptional.loading} />
-
-      <section className="panel">
-        <h2>{t('rules.add')}</h2>
-        <div className="actions">
-          {BASE_POPULARITY_ENABLED && (
-            <button disabled={!popular} onClick={() => popular && addRule(popular)}>
-              {t('template.popular')}
+            )}
+            <button disabled={!ready || !chancing} onClick={() => chancing && addRule(chancing)}>
+              {t('template.chancing')}
             </button>
-          )}
-          <button disabled={!ready || !chancing} onClick={() => chancing && addRule(chancing)}>
-            {t('template.chancing')}
-          </button>
-          <button title={t('template.recombinatorHint')} onClick={() => addRules(recombinatorRules(t))}>
-            {t('template.recombinator')}
-          </button>
-          {RULE_TEMPLATES.map((template) => (
-            <button key={template.title} onClick={() => addRule(template.make(t))}>
-              {t(template.title)}
+            <button title={t('template.recombinatorHint')} onClick={() => addRules(recombinatorRules(t))}>
+              {t('template.recombinator')}
             </button>
-          ))}
-        </div>
-        {BASE_POPULARITY_ENABLED && <p className="note">
-          {popularity.loading && t('rules.popularityLoading')}
-          {popularity.error && <span className="note--error">{t('rules.popularityError', { error: popularity.error })}</span>}
-          {popularity.data &&
-            t('rules.popularityNote', { n: popularity.data.characters.toLocaleString(locale), share: POPULAR_SHARE * 100 })}
-        </p>}
-      </section>
-
-      {config.baseRules.length > 0 && (
-        <div className="actions rules-actions">
-          <button
-            className="danger"
-            onClick={() =>
-              confirm(t('rules.deleteAllConfirm', { n: config.baseRules.length })) && setRules(() => [])
-            }
-          >
-            {t('rules.deleteAll', { n: config.baseRules.length })}
-          </button>
-        </div>
+            {RULE_TEMPLATES.map((template) => (
+              <button key={template.title} onClick={() => addRule(template.make(t))}>
+                {t(template.title)}
+              </button>
+            ))}
+          </div>
+          {BASE_POPULARITY_ENABLED && <p className="note">
+            {popularity.loading && t('rules.popularityLoading')}
+            {popularity.error && <span className="note--error">{t('rules.popularityError', { error: popularity.error })}</span>}
+            {popularity.data &&
+              t('rules.popularityNote', { n: popularity.data.characters.toLocaleString(locale), share: POPULAR_SHARE * 100 })}
+          </p>}
+        </section>
       )}
 
       {config.baseRules.length > 0 && (
-        <div className="base-tabs rule-filter" role="tablist" aria-label={t('rules.filterLabel')}>
-          <button role="tab" aria-selected={classFilter === null} className={classFilter === null ? 'active' : undefined} onClick={() => setClassFilter(null)}>
-            {t('rules.filterAll', { n: config.baseRules.length })}
-            {conflicts.size > 0 && <span className="rule-filter-warn"> ⚠ {conflicts.size}</span>}
-          </button>
-          {BASE_CLASSES.map(({ name: className }) => {
-            const n = config.baseRules.filter((rule) => touchesClass(rule, className)).length
-            return (
-              <button
-                key={className}
-                role="tab"
-                aria-selected={classFilter === className}
-                className={[classFilter === className && 'active', n === 0 && 'empty'].filter(Boolean).join(' ') || undefined}
-                onClick={() => setClassFilter(classFilter === className ? null : className)}
-              >
-                {t(keyOf('class', className))} <span className="count">{n}</span>
-              </button>
-            )
-          })}
+        <div className="actions rule-filter">
+          <label className="check">
+            {t('rules.filterLabel')}
+            <select value={classFilter ?? ''} onChange={(e) => setClassFilter(e.target.value || null)}>
+              <option value="">{t('rules.filterAll', { n: config.baseRules.length })}</option>
+              {BASE_CLASSES.map(({ name: className }) => {
+                const n = config.baseRules.filter((rule) => touchesClass(rule, className)).length
+                return <option key={className} value={className}>{t(keyOf('class', className))} ({n})</option>
+              })}
+            </select>
+          </label>
+          {conflicts.size > 0 && <span className="rule-filter-warn" title={t('rules.conflictHint')}>⚠ {conflicts.size}</span>}
         </div>
       )}
       {classFilter && <p className="note">{t('rules.filterNote', { cls: t(keyOf('class', classFilter)) })}</p>}
@@ -824,6 +824,16 @@ export function BasesView({ config, update, snapshot }: Props) {
           onShown={() => setAdded(null)}
         />
       ))}
+
+      {config.baseRules.length > 0 && (
+        <div className="actions rules-actions">
+          <button className="danger" onClick={() => {
+            if (!confirm(t('rules.deleteAllConfirm', { n: config.baseRules.length }))) return
+            setClassFilter(null)
+            setRules(() => [])
+          }}>{t('rules.deleteAll', { n: config.baseRules.length })}</button>
+        </div>
+      )}
 
       <section className="panel" data-focus="rest">
         <h2>{t('rules.rest')}</h2>

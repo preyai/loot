@@ -1,6 +1,7 @@
-import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useAccount, useActiveFilter } from './account'
-import { CommunityLink } from './components/Community'
+import { MobileNavigation, Navigation } from './components/Navigation'
+import { Icon } from './components/Icon'
 import { ExtrasView } from './components/ExtrasView'
 import { GoldView } from './components/GoldView'
 import { downloadFilter, ExportView } from './components/ExportView'
@@ -13,7 +14,7 @@ import { presetUpgrade } from './presetUpgrade'
 import { PRESET_VERSION } from './presets'
 import { useFocus, useFocusScroll } from './focus'
 import { useGameFolder } from './gameFolder'
-import { keyOf, LANGUAGE_TITLES, LANGUAGES, translateOr, type Lang } from './i18n'
+import { keyOf, LANGUAGE_TITLES, LANGUAGES, type Lang } from './i18n'
 import { I18nProvider, useI18n } from './i18n-react'
 import { SECTIONS } from './sections'
 import { useConfig, useMarket, type UpdateConfig } from './store'
@@ -38,7 +39,7 @@ function readRoute(): Route {
   if (sharedCode()) return 'shared'
   // После «?» — переход к строке страницы (focus.ts), к маршруту он не относится.
   const id = location.hash.replace(/^#\/?/, '').split('?')[0]
-  // Без адреса — стартовая страница: новичку сначала три шага, а не раздел рынка.
+  // Без адреса открываем быструю настройку фильтра.
   if (!id) return 'start'
   const known = SECTIONS.some((s) => s.id === id) || (PAGES as readonly string[]).includes(id)
   return known ? (id as Route) : SECTIONS[0].id
@@ -81,84 +82,30 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
   }, [snapshot])
 
   const section = SECTIONS.find((s) => s.id === route)
+  const [menu, setMenu] = useState(false)
+  const navigation = { route, config, counts, activeName: active && dirty ? active.name + ' •' : active?.name }
+  const prices = snapshot && t('top.pricesAt', {
+    source: (snapshot.sources ?? ['poe.ninja']).join(' + '),
+    time: new Date(snapshot.fetchedAt).toLocaleString(locale),
+  })
+  useEffect(() => {
+    if (!location.hash.includes('?focus=') && window.scrollY) window.scrollTo(0, 0)
+    setMenu(false)
+  }, [route])
 
   return (
     <div className="layout">
-      <aside className="sidebar">
-        <div className="brand">
-          {/* Знак: гранёный камень в ромбовидной оправе. */}
-          <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-            <path d="M17 1.5 32.5 17 17 32.5 1.5 17Z" fill="#1a130b" stroke="#c9a45c" strokeWidth="1.2" />
-            <path d="M17 7 27 17 17 27 7 17Z" fill="#7a1e16" stroke="#f1d892" strokeWidth="0.8" />
-            <path d="M17 7 21 17 17 27 13 17Z" fill="#c2392b" opacity="0.85" />
-            <path d="M7 17h20" stroke="#f1d892" strokeWidth="0.6" opacity="0.7" />
-          </svg>
-          <div>
-            <div className="brand-title">{t('app.brand')}</div>
-            <div className="brand-sub">Path of Exile 2</div>
-          </div>
-        </div>
-        <nav>
-          <a href="#/start" className={route === 'start' ? 'active nav-start' : 'nav-start'}>
-            {t('nav.start')}
-          </a>
-          {SECTIONS.map((s, i) => (
-            <Fragment key={s.id}>
-              {i === 0 && <div className="nav-group">{t('nav.market')}</div>}
-              {s.unique && !SECTIONS[i - 1]?.unique && <div className="nav-group">{t('nav.uniques')}</div>}
-              <a
-                href={`#/${s.id}`}
-                className={[route === s.id && 'active', config.disabledSections.includes(s.id) && 'off']
-                  .filter(Boolean)
-                  .join(' ')}
-              >
-                {/* Под заголовком своей группы раздел называется коротко: «Оружие», а не «Уники: оружие». */}
-                {translateOr(t, 'sectionShort', s.id, t(keyOf('section', s.id)))}
-                <span className="count">{counts.get(s.id) ?? '—'}</span>
-              </a>
-            </Fragment>
-          ))}
-          <div className="nav-group">{t('nav.other')}</div>
-          <a href="#/waystones" className={[route === 'waystones' && 'active', !config.waystones.enabled && 'off'].filter(Boolean).join(' ')}>
-            {t('nav.waystones')}
-          </a>
-          <a href="#/gold" className={[route === 'gold' && 'active', !config.gold.enabled && 'off'].filter(Boolean).join(' ')}>
-            {t('nav.gold')}
-          </a>
-          <a href="#/extras" className={route === 'extras' ? 'active' : ''}>
-            {t('nav.extras')}
-          </a>
-          <div className="nav-group">{t('nav.gear')}</div>
-          <a href="#/bases" className={route === 'bases' ? 'active' : ''}>
-            {t('nav.bases')}
-            <span className="count">{config.baseRules.filter((r) => r.enabled).length}</span>
-          </a>
-          <div className="nav-group">{t('nav.filter')}</div>
-          <a href="#/filters" className={route === 'filters' ? 'active' : ''}>
-            {t('nav.filters')}
-            {active && <span className="count">{dirty ? `${active.name} •` : active.name}</span>}
-          </a>
-          <a href="#/catalog" className={route === 'catalog' ? 'active' : ''}>
-            {t('nav.catalog')}
-          </a>
-          <a href="#/preview" className={route === 'preview' ? 'active' : ''}>
-            {t('nav.preview')}
-          </a>
-          <a href="#/styles" className={route === 'styles' ? 'active' : ''}>
-            {t('nav.styles')}
-          </a>
-          <a href="#/export" className={route === 'export' ? 'active' : ''}>
-            {t('nav.export')}
-          </a>
-        </nav>
-        <CommunityLink className="community-link--sidebar" />
-        <p className="disclaimer">{t('app.disclaimer')}</p>
-      </aside>
+      <Navigation {...navigation} />
+      {menu && <MobileNavigation {...navigation} close={() => setMenu(false)} />}
 
       <div className="content">
-        <div className="topbar">
-          <label>
-            {t('top.league')}
+        <header className="topbar">
+          <button className="menu-toggle" onClick={() => setMenu(true)} aria-label={t('nav.menu')} aria-expanded={menu}>
+            <Icon name="menu" size={21} />
+          </button>
+          <label className="league-select" title={t('top.league')}>
+            <Icon name="flag" />
+            <span className="sr-only">{t('top.league')}</span>
             <select
               value={config.league ?? ''}
               disabled={market.leagues.length === 0}
@@ -171,8 +118,9 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
               ))}
             </select>
           </label>
-          <label>
-            {t('top.currency')}
+          <label className="currency-select" title={t('top.currency')}>
+            <Icon name="gold" />
+            <span className="sr-only">{t('top.currency')}</span>
             <select
               value={config.currency}
               disabled={!snapshot || !validRate(perDivine(config.currency, snapshot.rates))}
@@ -187,8 +135,17 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
               ))}
             </select>
           </label>
-          <label>
-            {t('top.language')}
+          <div className="top-spacer" />
+          <span className={snapshot && completeMarket(snapshot) && !staleMarket(snapshot) ? 'status current' : 'status'} title={prices ?? undefined}>
+            {market.loading ? t('top.loading') : snapshot && t('top.updated', {
+              time: new Date(snapshot.fetchedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+            })}
+          </span>
+          <label className="language-select" title={t('top.language')}>
+            <Icon name="globe" />
+            <span className="sr-only">{t('top.language')}</span>
+            <span aria-hidden="true">{config.language.toUpperCase()}</span>
+            <Icon name="down" size={14} />
             <select value={config.language} onChange={(e) => update((c) => ({ ...c, language: e.target.value as Lang }))}>
               {LANGUAGES.map((lang) => (
                 <option key={lang} value={lang}>
@@ -197,30 +154,27 @@ function Shell({ config, update }: { config: Config; update: UpdateConfig }) {
               ))}
             </select>
           </label>
-          <a className="account-chip" href="#/filters" title={t('nav.filters')}>
-            {me ? me.login : me === null ? t('account.signIn') : '…'}
+          <a className="account-chip" href="#/filters" title={t('nav.filters')} aria-label={me?.login ?? t('account.signIn')}>
+            <Icon name="account" />
+            <span>{me ? me.login : me === null ? t('account.signIn') : '…'}</span>
           </a>
-          <span className="status">
-            {market.loading
-              ? t('top.loading')
-              : snapshot && t('top.pricesAt', { source: (snapshot.sources ?? ['poe.ninja']).join(' + '), time: new Date(snapshot.fetchedAt).toLocaleString(locale) })}
-          </span>
-          {/* Папка игры выбрана — сохраняем прямо туда, иначе скачиваем файл. */}
-          {gameFolder.supported && gameFolder.folder ? (
+          {route !== 'start' && route !== 'export' && (gameFolder.supported && gameFolder.folder ? (
             <button
               className="primary"
               disabled={!snapshot}
               title={gameFolder.status?.kind === 'saved' ? t('export.saved', { file: gameFolder.status.file, time: gameFolder.status.at.toLocaleTimeString(locale) }) : undefined}
               onClick={() => snapshot && gameFolder.save(generateFilter(snapshot, config), config.filterName)}
             >
+              <Icon name="download" />
               {gameFolder.status?.kind === 'saved' ? `✓ ${t('export.save')}` : t('export.save')}
             </button>
           ) : (
             <button className="primary" disabled={!snapshot} onClick={() => snapshot && downloadFilter(generateFilter(snapshot, config), config.filterName)}>
+              <Icon name="download" />
               {t('top.download')}
             </button>
-          )}
-        </div>
+          ))}
+        </header>
 
         <main>
           {market.error && (

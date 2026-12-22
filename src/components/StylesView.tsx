@@ -17,15 +17,15 @@ const SAMPLE_ITEM = 'Divine Orb'
 function TierEditor({ id, style, onChange }: { id: TierId; style: TierStyle; onChange: (s: TierStyle) => void }) {
   const { t, name } = useI18n()
   return (
-    <section className="tier-editor">
-      <h2>{t(keyOf('tier', id))}</h2>
-
-      <div className="ground ground--wide">
-        <ItemLabel name={name(SAMPLE_ITEM)} style={style} />
-      </div>
-
+    <details className="tier-editor">
+      <summary>
+        {t(keyOf('tier', id))}
+        <span className="ground">
+          <ItemLabel name={name(SAMPLE_ITEM)} style={style} />
+        </span>
+      </summary>
       <StyleFields id={id} style={style} onChange={onChange} />
-    </section>
+    </details>
   )
 }
 

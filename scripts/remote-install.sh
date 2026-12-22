@@ -174,7 +174,7 @@ wait_for() {
 PREVIOUS=$($DOCKER inspect -f '{{.Image}}' "$NAME" 2>/dev/null || true)
 run_container "$NAME:$TAG"
 
-if ! wait_for "http://127.0.0.1:8080/" 10; then
+if ! wait_for "http://127.0.0.1:8080/" 30; then
   echo "Новая версия не отвечает. Последние строки журнала:" >&2
   $DOCKER logs --tail 20 "$NAME" >&2 || true
   if [ -n "$PREVIOUS" ]; then

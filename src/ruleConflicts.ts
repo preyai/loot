@@ -9,7 +9,7 @@ import { RARITIES, type BaseRule } from './types'
  */
 export type RuleConflict =
   /** Всё, что ловит правило, раньше ловит правило by (индекс в списке). */
-  | { kind: 'shadowed'; by: number }
+  | { kind: 'shadowed'; by: number; all?: number[] }
   /** Часть вещей правила показа раньше скрывает правило by. */
   | { kind: 'hiddenBy'; by: number }
 
@@ -27,8 +27,10 @@ const area = (rule: BaseRule) => [rule.minAreaLevel, rule.maxAreaLevel || Infini
 
 /** Правило outer ловит всё, что ловит inner (и, возможно, больше). */
 export function covers(outer: BaseRule, inner: BaseRule): boolean {
-  if (!subset(ruleBases(inner), ruleBases(outer))) return false
-  if (!subset(rarities(inner), rarities(outer))) return false
+  return subset(rarities(inner), rarities(outer)) && coversConditions(outer, inner) && subset(ruleBases(inner), ruleBases(outer))
+}
+
+function coversConditions(outer: BaseRule, inner: BaseRule): boolean {
   // Нижние границы: у внешнего не строже.
   if (outer.minItemLevel > inner.minItemLevel) return false
   if (outer.minQuality > inner.minQuality) return false
@@ -76,12 +78,19 @@ function isException(show: BaseRule, hide: BaseRule): boolean {
 export function ruleConflicts(rules: BaseRule[]): Map<number, RuleConflict> {
   const result = new Map<number, RuleConflict>()
   const active = (rule: BaseRule) => rule.enabled && rule.classes.length > 0
+  const bases = rules.map(ruleBases)
   rules.forEach((rule, i) => {
     if (!active(rule)) return
+    const remaining = rarities(rule)
+    const all: number[] = []
     for (let j = 0; j < i; j++) {
-      if (!active(rules[j])) continue
-      if (covers(rules[j], rule)) {
-        result.set(i, { kind: 'shadowed', by: j })
+      if (!active(rules[j]) || !coversConditions(rules[j], rule) || !subset(bases[i], bases[j])) continue
+      // Несколько правил для разных редкостей могут вместе перекрыть всё правило.
+      const count = remaining.size
+      for (const rarity of rarities(rules[j])) remaining.delete(rarity)
+      if (remaining.size !== count) all.push(j)
+      if (!remaining.size) {
+        result.set(i, { kind: 'shadowed', by: all[0], ...(all.length > 1 && { all }) })
         return
       }
     }

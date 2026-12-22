@@ -5,6 +5,7 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import path from 'node:path'
+import { database } from './accounts'
 import { handleApi } from './api'
 import { startScheduler } from './scheduler'
 
@@ -22,6 +23,8 @@ const MIME: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2',
@@ -106,6 +109,11 @@ const server = createServer(async (req, res) => {
 
 // При импорте из тестов сервер не запускается.
 if (process.env.VITEST === undefined) {
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL) {
+    throw new Error('Для запуска в production задайте DATABASE_URL (PostgreSQL).')
+  }
+  // Не объявляем сервер готовым, пока схема БД и импорт старых фильтров не завершены.
+  await database()
   server.listen(PORT, HOST, () => {
     console.log(`Редактор лутфильтра: http://${HOST}:${PORT}`)
     if (!AUTH_PASSWORD && HOST !== '127.0.0.1' && HOST !== 'localhost') {

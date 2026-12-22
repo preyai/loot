@@ -11,8 +11,8 @@ export function SoundLibrary() {
   const [rejected, setRejected] = useState<string[]>([])
 
   return (
-    <section className="panel sound-library">
-      <h2>{t('styles.customSounds')}</h2>
+    <details className="panel sound-library">
+      <summary>{t('styles.customSounds')} ({sounds.length})</summary>
       <p className="note">{t('styles.customSoundsNote')}</p>
       <div className="actions">
         <label className="button-like">
@@ -57,6 +57,6 @@ export function SoundLibrary() {
           ))}
         </ul>
       )}
-    </section>
+    </details>
   )
 }

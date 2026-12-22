@@ -1,5 +1,6 @@
 import { BASE_CLASSES, GEAR_CLASSES, ruleStyle } from './bases'
 import { SECTIONS } from './sections'
+import { normalizeMarketItems } from './marketItems'
 import { autoTier, itemDisplay, itemKey, sectionTierStyle } from './tiering'
 import { isUnhideable } from './unhideable'
 import { EXTRA_GROUPS, extraKey } from './extras'
@@ -132,11 +133,12 @@ export function baseRuleBlock(rule: BaseRule, index: number, tiers: Config['tier
 export function goldBlocks(gold: GoldConfig): string[] {
   if (!gold.enabled) return []
   const base = 'BaseType == "Gold"'
-  const out = GOLD_PILES.map((pile) =>
-    block('Show', `Gold / ${pile} pile`, [`StackSize >= ${gold.sizes[pile]}`, base, ...styleLines(gold.styles[pile])]),
-  )
-  if (gold.leveling) {
-    for (const { pile, size, maxAreaLevel } of LEVELING_GOLD) {
+  const out: string[] = []
+  for (const pile of GOLD_PILES) {
+    out.push(block('Show', `Gold / ${pile} pile`, [`StackSize >= ${gold.sizes[pile]}`, base, ...styleLines(gold.styles[pile])]))
+    if (!gold.leveling) continue
+    for (const { pile: target, size, maxAreaLevel } of LEVELING_GOLD) {
+      if (target !== pile) continue
       // Порог прокачки не выше обычного — иначе блок ничего не добавит.
       if (size >= gold.sizes[pile]) continue
       out.push(
@@ -288,6 +290,7 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 }
 
 export function generateFilter(snapshot: MarketSnapshot, config: Config): string {
+  const marketItems = normalizeMarketItems(snapshot.items)
   const out: string[] = [
     '#' + '='.repeat(70),
     '# Exile Filter — https://exile-filter.com',
@@ -298,13 +301,15 @@ export function generateFilter(snapshot: MarketSnapshot, config: Config): string
   ]
 
   for (const section of SECTIONS) {
+    // Обычные и уникальные плитки могут иметь одинаковую базу даже при выключенном разделе.
+    const rarity = section.unique ? ['Rarity Unique'] : section.bases ? ['Rarity <= Rare'] : []
     if (config.disabledSections.includes(section.id)) {
       // Выключенный раздел — неприметно, как «всё остальное». Без этого блока его предметы
       // поймала бы ловушка неизвестной валюты и выделила как новинку.
       if (!section.unique && catchesUnknown(config)) {
-        const items = snapshot.items.filter((item) => item.section === section.id)
+        const items = marketItems.filter((item) => item.section === section.id)
         for (const conditions of matchConditions(items)) {
-          out.push(block('Show', `${section.label} / disabled`, [...conditions, ...styleLines(REST_STYLES.other)]))
+          out.push(block('Show', `${section.label} / disabled`, [...rarity, ...conditions, ...styleLines(REST_STYLES.other)]))
         }
       }
       continue
@@ -315,7 +320,7 @@ export function generateFilter(snapshot: MarketSnapshot, config: Config): string
     const hidden: MarketItem[] = []
     const custom: MarketItem[] = []
     const customStacks: { item: MarketItem; stackSize: number }[] = []
-    for (const item of snapshot.items) {
+    for (const item of marketItems) {
       if (item.section !== section.id) continue
       const display = itemDisplay(item, config, snapshot.rates)
       if (display.kind === 'show' && display.custom) {
@@ -336,10 +341,6 @@ export function generateFilter(snapshot: MarketSnapshot, config: Config): string
         stacks.set(key, group)
       }
     }
-
-    // Без этого условия правило для базы уника задело бы и обычные предметы на той же базе.
-    // И наоборот: правило для обычной плитки не должно задеть уникальную на той же базе.
-    const rarity = section.unique ? ['Rarity Unique'] : section.bases ? ['Rarity <= Rare'] : []
 
     // Своё оформление предмета — отдельным блоком перед тирами раздела.
     for (const item of custom) {

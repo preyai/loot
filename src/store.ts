@@ -1,6 +1,11 @@
+import { BASE_POPULARITY_ENABLED } from './popularityAvailability'
 import { useEffect, useState } from 'react'
-import { EMPTY_RULE } from './bases'
+import { migrateBaseRule } from './bases'
+import { markLegacyChancing } from './chancing'
+import { validConfig } from './configValidation'
 import { DEFAULT_CONFIG } from './defaults'
+import { migrateMarketPreferences } from './marketItems'
+import { completeMarket, MARKET_RETRY, MARKET_TTL, staleMarket } from './marketHealth'
 import { detectLanguage, LANGUAGES } from './i18n'
 import type { BasePopularity, Config, ExceptionalScan, League, MarketSnapshot, Threshold, ThresholdTier } from './types'
 
@@ -14,6 +19,7 @@ const freshConfig = (): Config => ({ ...DEFAULT_CONFIG, language: detectLanguage
  * берутся из значений по умолчанию.
  */
 export function normalizeConfig(stored: Partial<Config>): Config {
+  if (!validConfig(stored)) throw new Error('Invalid filter configuration')
   return {
     ...DEFAULT_CONFIG,
     ...stored,
@@ -33,9 +39,12 @@ export function normalizeConfig(stored: Partial<Config>): Config {
       sizes: { ...DEFAULT_CONFIG.gold.sizes, ...stored.gold?.sizes },
       styles: { ...DEFAULT_CONFIG.gold.styles, ...stored.gold?.styles },
     },
-    itemStacks: { ...stored.itemStacks },
+    ...migrateMarketPreferences(stored),
     sectionThresholds: { ...stored.sectionThresholds },
-    baseRules: (stored.baseRules ?? []).map((rule) => ({ ...EMPTY_RULE, ...rule })),
+    baseRules: (stored.baseRules ?? []).map((r) => {
+      const rule = migrateBaseRule(r)
+      return stored.configVersion ? rule : markLegacyChancing(rule)
+    }),
   }
 }
 
@@ -50,10 +59,20 @@ function thresholdsOf(stored: Partial<Config>): Config['thresholds'] {
 }
 
 function loadConfig(): Config {
+  let raw: string | null = null
   try {
-    const stored = JSON.parse(localStorage.getItem(CONFIG_KEY) ?? 'null') as Partial<Config> | null
+    raw = localStorage.getItem(CONFIG_KEY)
+    const stored = JSON.parse(raw ?? 'null') as Partial<Config> | null
     return stored ? normalizeConfig(stored) : freshConfig()
   } catch {
+    // Сохраняем исходную запись для восстановления, даже если её формат новее текущего.
+    if (raw) {
+      try {
+        localStorage.setItem(CONFIG_KEY + ':backup', raw)
+      } catch {
+        // Недоступное или переполненное хранилище.
+      }
+    }
     return freshConfig()
   }
 }
@@ -88,7 +107,7 @@ export interface Popularity {
 export function usePopularity(league: string | null): Popularity {
   const [state, setState] = useState<Popularity>({ data: null, loading: false, error: null })
   useEffect(() => {
-    if (!league) return
+    if (!BASE_POPULARITY_ENABLED || !league) return
     let stale = false
     setState({ data: null, loading: true, error: null })
     api<BasePopularity>(`/api/popularity?league=${encodeURIComponent(league)}`)
@@ -98,7 +117,7 @@ export function usePopularity(league: string | null): Popularity {
       stale = true
     }
   }, [league])
-  return state
+  return state.data && state.data.league !== league ? { data: null, loading: true, error: null } : state
 }
 
 /** Последний сохранённый на сервере опрос трейда для лиги; null — опроса ещё не было. */
@@ -116,7 +135,7 @@ export function useExceptionalScan(league: string | null) {
       stale = true
     }
   }, [league])
-  return state
+  return state.scan && state.scan.league !== league ? { scan: null, loading: true } : state
 }
 
 export interface Market {
@@ -128,46 +147,75 @@ export interface Market {
   retry: () => void
 }
 
+export function availableLeague(league: string | null, leagues: League[]): string | null {
+  return leagues.some(({ name }) => name === league) ? league : leagues[0]?.name ?? null
+}
+
 export function useMarket(league: string | null, onDefaultLeague: (name: string) => void): Market {
   const [leagues, setLeagues] = useState<League[]>([])
   const [snapshot, setSnapshot] = useState<MarketSnapshot | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const [leagueAttempt, setLeagueAttempt] = useState(0)
 
-  // Список лиг нужен один раз при запуске.
+  // При сбое списка лиг повторяем именно этот запрос, даже если лига ещё не выбрана.
   useEffect(() => {
+    let stale = false
+    setLoading(true)
+    setError(null)
     api<League[]>('/api/leagues')
       .then((list) => {
+        if (stale) return
+        if (!list.length) throw new Error('No leagues available')
         setLeagues(list)
-        if (!league && list.length) onDefaultLeague(list[0].name)
+        const selected = availableLeague(league, list)
+        if (selected && selected !== league) onDefaultLeague(selected)
       })
       .catch((e: Error) => {
+        if (stale) return
         setError(e.message)
         setLoading(false)
       })
-  }, [])
+    return () => { stale = true }
+  }, [leagueAttempt])
 
   useEffect(() => {
-    if (!league) return
+    if (!league || !leagues.some(({ name }) => name === league)) return
     // Ответ на устаревший запрос (лигу успели сменить) не должен перетереть свежий.
     let stale = false
     setLoading(true)
     setError(null)
-    api<MarketSnapshot>(`/api/market?league=${encodeURIComponent(league)}`)
-      .then((s) => !stale && setSnapshot(s))
+    const wait = attempt > 0 ? '&wait=1' : ''
+    api<MarketSnapshot>(`/api/market?league=${encodeURIComponent(league)}${wait}`)
+      .then((s) => {
+        if (stale) return
+        if (s.league !== league) throw new Error('Unexpected market league')
+        setSnapshot(s)
+      })
       .catch((e: Error) => !stale && setError(e.message))
       .finally(() => !stale && setLoading(false))
     return () => {
       stale = true
     }
-  }, [league, attempt])
+  }, [league, attempt, leagues])
+
+  // Открытая вкладка тоже должна получить исправленные цены после восстановления источника.
+  useEffect(() => {
+    if (!snapshot || snapshot.league !== league || loading) return
+    const delay = error || !completeMarket(snapshot) || staleMarket(snapshot)
+      ? MARKET_RETRY
+      : Date.parse(snapshot.fetchedAt) + MARKET_TTL - Date.now() + 1
+    const timer = setTimeout(() => setAttempt((n) => n + 1), delay)
+    return () => clearTimeout(timer)
+  }, [snapshot, league, loading, error])
 
   return {
     leagues,
-    snapshot,
+    // Проверяем при рендере: до запуска эффекта старый снимок уже нельзя экспортировать.
+    snapshot: snapshot?.league === league ? snapshot : null,
     loading,
     error,
-    retry: () => setAttempt((n) => n + 1),
+    retry: () => leagues.length ? setAttempt((n) => n + 1) : setLeagueAttempt((n) => n + 1),
   }
 }

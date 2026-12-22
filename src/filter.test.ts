@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chanceOf, chancingBases, chancingRule, dropSource, topUnique, uniquesByBase } from './chancing'
 import { DEFAULT_CONFIG, UNIQUE_TIERS } from './defaults'
-import { normalizeConfig } from './store'
+import { availableLeague, normalizeConfig } from './store'
 import { BASE_CLASSES, baseTradeQuery, baseTradeUrl, describeRule, EMPTY_RULE, GEAR_CLASSES, moveItem, RULE_TEMPLATES, topBases, wikiUrl } from './bases'
 import { baseOffers, exceptionalBases, exceptionalRules, withExceptionalRules } from './exceptional'
 import { applyPreset, recombinatorRules, restRules, RULE_PRESETS } from './presets'
@@ -314,7 +314,7 @@ describe('правила баз', () => {
     expect(boots).toContain('Class == "Boots"')
     expect(boots).toContain('Rarity <= Rare')
     expect(boots).toContain('Corrupted False\n    Mirrored False\n    Identified True\n    HasExplicitMod >=1 "Hellion\'s"')
-    expect(boots).toContain('SetBackgroundColor 47 0 74 255')
+    expect(boots).toContain('SetBackgroundColor 49 28 70 255')
     expect(boots).toContain('MinimapIcon 0 Blue Diamond')
     expect(describeRule({ ...rules[0], id: 'r' }, t)).toContain("опознанные · свойства (1+): Hellion's")
     // Несколько свойств и «хотя бы 2 из них».
@@ -510,11 +510,12 @@ describe('готовые наборы', () => {
     }
   })
 
-  it('«популярные базы» — это базы с долей от 3%, а без данных о популярности — старшие базы', () => {
+  it('к старшим базам добавляются базы с долей от 3%, даже если данные есть только по части классов', () => {
     const balanced = RULE_PRESETS.find((p) => p.id === 'balanced')!
     const popular = balanced.make(shares, t).find((r) => r.name.startsWith('Заготовки'))!
-    expect(popular.bases).toEqual(['Obliterator Bow', 'Vile Robe'])
-    expect(popular.classes).toEqual(['Bows', 'Body Armours'])
+    expect(popular.bases).toEqual(expect.arrayContaining(['Obliterator Bow', 'Vile Robe', ...topBases(GEAR_CLASSES)]))
+    expect(popular.bases).not.toContain('Crude Bow')
+    expect(popular.classes).toEqual(GEAR_CLASSES)
     const fallback = balanced.make(null, t).find((r) => r.name.startsWith('Заготовки'))!
     expect(fallback.bases).toContain('Fanatic Bow')
   })
@@ -944,14 +945,14 @@ describe('оформление правил наборов', () => {
     }
   })
 
-  it('исключительные — как у NeverSink: красное с оранжевым лучом и бирюзовое с синим', () => {
+  it('исключительные: янтарная и бирюзовая палитры с различимыми лучами', () => {
     const balanced = RULE_PRESETS.find((p) => p.id === 'balanced')!.make(null, t)
     const sockets3 = baseRuleBlock({ ...balanced.find((r) => r.name === t('rule.sockets3'))!, id: '1' }, 0, DEFAULT_CONFIG.tiers)!
-    expect(sockets3).toContain('SetTextColor 240 0 0 255\n    SetBorderColor 240 0 0 255\n    SetBackgroundColor 70 0 20 255')
+    expect(sockets3).toContain('SetTextColor 255 227 181 255\n    SetBorderColor 239 159 78 255\n    SetBackgroundColor 69 37 24 255')
     expect(sockets3).toContain('PlayEffect Orange\n    MinimapIcon 0 Orange Pentagon')
     const sockets2 = baseRuleBlock({ ...balanced.find((r) => r.name === t('rule.sockets2'))!, id: '2' }, 1, DEFAULT_CONFIG.tiers)!
-    expect(sockets2).toContain('SetTextColor 0 240 190 255')
-    expect(chancingRule(['Utility Belt'], '10 div', t).style?.text).toEqual({ r: 125, g: 255, b: 89, a: 255 })
+    expect(sockets2).toContain('SetTextColor 180 246 232 255')
+    expect(chancingRule(['Utility Belt'], '10 div', t).style?.text).toEqual({ r: 225, g: 251, b: 188, a: 255 })
   })
 })
 
@@ -984,5 +985,50 @@ describe('старые настройки', () => {
     expect(thresholds.S).toEqual({ value: 50, currency: 'chaos' })
     expect(thresholds.A).toEqual({ value: 5, currency: 'chaos' })
     expect(thresholds.B).toEqual(DEFAULT_CONFIG.thresholds.B)
+  })
+})
+
+describe('совместимость с Conquerors of Wraeclast (1.0)', () => {
+  it('переносит правила щитов и переименованные базы, не расширяя правила удалённых баз', () => {
+    const rule = { ...EMPTY_RULE, id: 'legacy', name: 'Сохранённое правило' }
+    const config = normalizeConfig({ baseRules: [
+      { ...rule, classes: ['Shields'] },
+      { ...rule, classes: ['Helmets'], bases: ['Armoured Cap'] },
+      { ...rule, classes: ['Boots'], bases: ['Steeltoe Boots'], action: 'hide' },
+    ] })
+    const [shields, renamed, removed] = config.baseRules
+    expect(shields.classes).toEqual(['Crest Shields', 'Targes', 'Tower Shields'])
+    expect(renamed.bases).toEqual(['Plumed Cap'])
+    expect(removed.enabled).toBe(false)
+    expect(baseRuleBlock(removed, 2, config.tiers)).toBeNull()
+    const output = generateFilter(snapshot([]), config)
+    expect(output).toContain('Class == "Crest Shields" "Targes" "Tower Shields"')
+    expect(output).toContain('BaseType == "Plumed Cap"')
+    expect(output).not.toContain('"Shields"')
+    expect(output).not.toContain('"Steeltoe Boots"')
+  })
+
+  it('включает новые классы и печатает настоящие имена валюты и ключей', () => {
+    const output = generateFilter(snapshot([
+      item('Crimson Iron', null, 'forgemarks'),
+      item("Sevira's First Signet", null, 'fragments'),
+    ]), DEFAULT_CONFIG)
+    for (const name of ['Daggers', 'One Hand Swords', 'Two Hand Swords', 'Traps']) {
+      expect(GEAR_CLASSES).toContain(name)
+      expect(output).toContain(`"${name}"`)
+    }
+    expect(output).toContain('Show # Forgemarks & Bloodmarks / C\n    BaseType == "Crimson Iron"')
+    expect(output).toContain(`Show # Fragments / C\n    BaseType == "Sevira's First Signet"`)
+    expect(output).toContain('"Coin" "Pinnacle Keys"')
+  })
+
+  it('заменяет недоступную сохранённую лигу, но не сбрасывает действующий выбор', () => {
+    const leagues = [
+      { id: 'current', name: 'Conquerors of Wraeclast' },
+      { id: 'standard', name: 'Standard' },
+    ]
+    expect(availableLeague('Standard', leagues)).toBe('Standard')
+    expect(availableLeague('Return of the Ancients', leagues)).toBe('Conquerors of Wraeclast')
+    expect(availableLeague(null, [])).toBeNull()
   })
 })

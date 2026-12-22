@@ -5,6 +5,15 @@ import { RARITIES, type BaseRule, type TierId, type TierStyle } from './types'
 
 export type BaseGroup = 'weapon' | 'armour' | 'jewellery' | 'flasks' | 'jewels'
 
+export interface BaseStats {
+  pdps?: number
+  armour?: number
+  evasion?: number
+  energyShield?: number
+  ward?: number
+  implicit?: boolean
+}
+
 export interface BaseInfo {
   name: string
   /** Уровень, с которого база начинает выпадать. */
@@ -13,6 +22,8 @@ export interface BaseInfo {
   defence?: string
   /** Путь к иконке в игровых файлах, без «Art/2DItems/» и расширения. */
   icon?: string
+  /** Базовые характеристики до качества и случайных свойств. */
+  stats?: BaseStats
 }
 
 export interface BaseClass {
@@ -25,7 +36,7 @@ export interface BaseClass {
 /** Справочник собирается скриптом scripts/update-bases.mjs. */
 export const BASE_CLASSES = catalog as BaseClass[]
 
-const BASE_BY_NAME = new Map(BASE_CLASSES.flatMap((c) => c.bases.map((b) => [b.name, b] as const)))
+export const BASE_BY_NAME: ReadonlyMap<string, BaseInfo> = new Map(BASE_CLASSES.flatMap((c) => c.bases.map((b) => [b.name, b] as const)))
 
 /** Иконки лежат там же, откуда собран справочник, — в выгрузке игровых данных RePoE. */
 const ICON_HOST = 'https://repoe-fork.github.io/poe2/Art/2DItems'
@@ -106,6 +117,29 @@ export function topBases(classes: string[]): string[] {
   })
 }
 
+const SHIELD_CLASSES = ['Tower Shields', 'Crest Shields', 'Targes']
+
+// Имена баз из таблицы переименований GGG для 1.0. Удалённую базу не подменяем случайной.
+const RENAMED_BASES = new Map([
+  ['Ancient Greatblade', 'Chieftain Sword'],
+  ['Armoured Cap', 'Plumed Cap'],
+  ['Armoured Vest', 'Adorned Coat'],
+  ['Plated Raiment', "Scholar's Raiment"],
+  ['Sword Spear', 'Bladed Spear'],
+  ['Wyrm Quarterstaff', 'Aeonic Quarterstaff'],
+])
+
+/** Переносит сохранённое правило на текущий справочник, не расширяя выбор удалённых баз на весь класс. */
+export function migrateBaseRule(saved: BaseRule): BaseRule {
+  const rule = { ...EMPTY_RULE, ...saved }
+  const bases = [...new Set(rule.bases.map((name) => RENAMED_BASES.get(name) ?? name).filter((name) => BASE_BY_NAME.has(name)))]
+  const selected = new Set(rule.classes.flatMap((name) => name === 'Shields' ? SHIELD_CLASSES : [name]))
+  const classes = rule.bases.length ? classesOf(bases) : BASE_CLASSES.filter((c) => selected.has(c.name)).map((c) => c.name)
+  const lostSelection = (rule.classes.length > 0 || rule.bases.length > 0) && !classes.length
+  const minMods = Math.max(1, Math.min(rule.minMods, rule.mods.length))
+  return { ...rule, classes, bases, minMods, enabled: rule.enabled && !lostSelection }
+}
+
 /** Оформление правила: своё, если оно задано, иначе — тира, на который правило ссылается. */
 export const ruleStyle = (rule: BaseRule, tiers: Record<TierId, TierStyle>): TierStyle => rule.style ?? tiers[rule.tier]
 
@@ -139,19 +173,11 @@ export const EMPTY_RULE: Omit<BaseRule, 'id' | 'name'> = {
   tier: 'C',
 }
 
-/** Правило одной строкой, как его прочёл бы человек. */
-export function describeRule(rule: BaseRule, t: T): string {
+/** Редкость и ограничения без перечня баз и оформления. */
+export function describeConditions(rule: BaseRule, t: T): string[] {
   const all = rule.rarities.length === 0 || rule.rarities.length === RARITIES.length
-  const scope = rule.bases.length
-    ? t('desc.bases', { n: rule.bases.length })
-    : rule.classes.length === 0
-      ? t('desc.noClasses')
-      : rule.classes.length <= 3
-        ? rule.classes.map((name) => t(keyOf('class', name))).join(', ')
-        : t('desc.classes', { n: rule.classes.length })
   return [
     all ? t('desc.anyRarity') : rule.rarities.map((r) => t(keyOf('rarityLower', r))).join(t('desc.and')),
-    scope,
     rule.minItemLevel > 0 && t('desc.itemLevel', { n: rule.minItemLevel }),
     rule.minQuality > 0 && t('desc.quality', { n: rule.minQuality }),
     rule.minSockets > 0 && t('desc.sockets', { n: rule.minSockets }),
@@ -162,10 +188,21 @@ export function describeRule(rule: BaseRule, t: T): string {
       t('desc.mods', { n: rule.minMods, list: rule.mods.slice(0, 3).join(', ') + (rule.mods.length > 3 ? ' …' : '') }),
     rule.minAreaLevel > 0 && t('desc.area', { n: rule.minAreaLevel }),
     rule.maxAreaLevel > 0 && t('desc.areaTo', { n: rule.maxAreaLevel }),
-    rule.action === 'show' && rule.style && t('desc.customStyle'),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter((part): part is string => !!part)
+}
+
+/** Правило одной строкой, как его прочёл бы человек. */
+export function describeRule(rule: BaseRule, t: T): string {
+  const [rarity, ...conditions] = describeConditions(rule, t)
+  const scope = rule.bases.length
+    ? t('desc.bases', { n: rule.bases.length })
+    : rule.classes.length === 0
+      ? t('desc.noClasses')
+      : rule.classes.length <= 3
+        ? rule.classes.map((name) => t(keyOf('class', name))).join(', ')
+        : t('desc.classes', { n: rule.classes.length })
+  if (rule.action === 'show' && rule.style) conditions.push(t('desc.customStyle'))
+  return [rarity, scope, ...conditions].join(' · ')
 }
 
 /** С какой доли персонажей база считается популярной. */
@@ -173,17 +210,21 @@ export const POPULAR_SHARE = 0.03
 
 export function popularBases(classes: string[], shares: Record<string, number>, minShare: number): string[] {
   return BASE_CLASSES.filter((c) => classes.includes(c.name)).flatMap((c) =>
-    c.bases.filter((b) => (shares[b.name] ?? 0) >= minShare).map((b) => b.name),
+    c.bases.filter((b) => {
+      const share = shares[b.name]
+      return Number.isFinite(share) && share >= minShare && share <= 1
+    }).map((b) => b.name),
   )
 }
 
-export function popularRule(shares: Record<string, number>, t: T): Omit<BaseRule, 'id'> {
-  const classes = BASE_CLASSES.filter((c) => c.bases.some((b) => (shares[b.name] ?? 0) >= POPULAR_SHARE)).map((c) => c.name)
+export function popularRule(shares: Record<string, number>, t: T): Omit<BaseRule, 'id'> | null {
+  const bases = popularBases(BASE_CLASSES.map((c) => c.name), shares, POPULAR_SHARE)
+  if (!bases.length) return null
   return {
     ...EMPTY_RULE,
     name: t('template.popular'),
-    classes,
-    bases: popularBases(classes, shares, POPULAR_SHARE),
+    classes: classesOf(bases),
+    bases,
     rarities: ['Normal', 'Magic'],
     minItemLevel: 82,
   }
@@ -210,19 +251,20 @@ export const RULE_TEMPLATES: { title: TemplateKey; make: (t: T) => Omit<BaseRule
       bases: topBases(GEAR_CLASSES),
       rarities: ['Normal', 'Magic'],
       minItemLevel: 82,
+      style: GEAR_STYLES.topBases,
     }),
   },
   {
     title: 'template.quality',
-    make: (t) => ({ ...EMPTY_RULE, name: t('template.quality'), classes: GEAR_CLASSES, minQuality: 20 }),
+    make: (t) => ({ ...EMPTY_RULE, name: t('template.quality'), classes: GEAR_CLASSES, minQuality: 20, style: GEAR_STYLES.salvage }),
   },
   {
     title: 'template.sockets',
-    make: (t) => ({ ...EMPTY_RULE, name: t('template.sockets'), classes: GEAR_CLASSES, minSockets: 2, tier: 'D' }),
+    make: (t) => ({ ...EMPTY_RULE, name: t('template.sockets'), classes: GEAR_CLASSES, minSockets: 2, tier: 'D', style: GEAR_STYLES.salvage }),
   },
   {
     title: 'template.jewellery',
-    make: (t) => ({ ...EMPTY_RULE, name: t('template.jewellery'), classes: classNames('jewellery'), rarities: ['Rare'] }),
+    make: (t) => ({ ...EMPTY_RULE, name: t('template.jewellery'), classes: classNames('jewellery'), rarities: ['Rare'], style: GEAR_STYLES.jewellery }),
   },
   // Флаконы, обереги и самоцветы — по правилам NeverSink для карт.
   {

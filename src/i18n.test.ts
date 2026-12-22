@@ -39,7 +39,7 @@ describe('словари', () => {
   })
 
   it('во всех переводах те же подстановки, что в русском', () => {
-    const placeholders = (text: string) => [...text.matchAll(/{(w+)}/g)].map((m) => m[1]).sort()
+    const placeholders = (text: string) => [...text.matchAll(/{(\w+)}/g)].map((m) => m[1]).sort()
     for (const lang of LANGUAGES) {
       for (const key of KEYS) expect(placeholders(translator(lang)(key)), `${lang}: ${key}`).toEqual(placeholders(ru(key)))
     }

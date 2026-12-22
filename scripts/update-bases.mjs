@@ -1,6 +1,7 @@
 // Собирает справочник базовых типов экипировки из выгрузки игровых данных RePoE.
 // Запускать после патчей игры: npm run update-bases
 import { writeFile } from 'node:fs/promises'
+import { craftStats } from './base-stats.mjs'
 
 const SOURCE = 'https://repoe-fork.github.io/poe2'
 const OUTPUT = new URL('../src/data/bases.json', import.meta.url)
@@ -13,12 +14,9 @@ const SKIPPED_CLASSES = new Set([
   'FishingRod',
   // Классы оружия, которыми в игре пока нельзя пользоваться: на poe.ninja нет ни одного персонажа с таким оружием.
   // Когда класс выпустят, строку отсюда нужно убрать.
-  'Dagger',
   'Flail',
   'One Hand Axe',
-  'One Hand Sword',
   'Two Hand Axe',
-  'Two Hand Sword',
 ])
 
 const load = async (file) => {
@@ -29,7 +27,7 @@ const load = async (file) => {
 
 const [items, itemClasses] = await Promise.all([load('base_items.min.json'), load('item_classes.min.json')])
 
-// В игровых данных есть базы, которые ещё не выпадают: целые классы вроде мечей и кинжалов и отдельные заготовки.
+// В игровых данных есть базы, которые ещё не выпадают: отдельные заготовки.
 // Выпущенными считаем те, что знает официальный трейд.
 const tradeRes = await fetch('https://www.pathofexile.com/api/trade2/data/items', {
   headers: { 'User-Agent': 'exile-filter/0.1 (+https://exile-filter.com)' },
@@ -67,7 +65,8 @@ for (const [id, item] of Object.entries(items)) {
   const known = entry.bases.get(item.name)
   // Одно имя встречается у нескольких записей — берём вариант с наибольшим уровнем выпадения.
   if (!known || item.drop_level > known.drop) {
-    entry.bases.set(item.name, { name: item.name, drop: item.drop_level, ...(defence && { defence }), ...(icon && { icon }) })
+    const stats = group === 'weapon' || group === 'armour' ? craftStats(item) : undefined
+    entry.bases.set(item.name, { name: item.name, drop: item.drop_level, ...(defence && { defence }), ...(icon && { icon }), stats })
   }
 }
 

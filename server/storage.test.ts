@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // DATA_DIR читается при загрузке модуля, поэтому каталог задаём до импорта.
 let dir: string
@@ -36,6 +36,31 @@ describe('storedResource', () => {
     // После перезапуска сервера память пуста, но диск остался — источник снова не нужен.
     await make().get('Forbidden Rites')
     expect(loads).toBe(1)
+  })
+
+  it('при сбое бережёт полный снимок, неполный повторяет через пять минут и не пишет на диск', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
+    try {
+      let ok = true
+      const load = vi.fn(async () => ({ fetchedAt: at(0), ok }))
+      const resource = storage.storedResource('partial', 3 * HOUR, load, (snapshot) => snapshot.ok)
+      const first = await resource.get('A')
+      now.mockReturnValue(Date.now() + 4 * HOUR)
+      ok = false
+      await resource.refreshIfStale('A')
+      expect(await resource.get('A')).toEqual(first)
+      expect((await resource.get('B')).ok).toBe(false)
+      expect(await readdir(path.join(dir, 'partial'))).toEqual([storage.fileNameFor('A')])
+      await resource.refreshIfStale('B')
+      expect(load).toHaveBeenCalledTimes(3)
+      ok = true
+      now.mockReturnValue(Date.now() + 5 * 60_000)
+      await resource.refreshIfStale('B')
+      expect((await resource.get('B')).ok).toBe(true)
+      expect(load).toHaveBeenCalledTimes(4)
+    } finally {
+      now.mockRestore()
+    }
   })
 
   it('одновременные запросы ждут одну загрузку', async () => {

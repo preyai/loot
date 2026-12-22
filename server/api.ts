@@ -4,7 +4,6 @@ import { AccountError, handleAccounts } from './accounts'
 import { handleCatalog } from './catalog'
 import { handleDiscord } from './discord'
 import { getLeagues, getSnapshot } from './market'
-import { getPopularity } from './popularity'
 import { getExceptionalScan, getTradeJob, startExceptionalScan, stopExceptionalScan } from './trade'
 
 /** Ключ владельца сервера для служебных запросов; пока не задан, они отключены. */
@@ -42,9 +41,10 @@ async function route(req: IncomingMessage, url: URL): Promise<unknown> {
     case 'GET /api/leagues':
       return getLeagues()
     case 'GET /api/market':
-      return getSnapshot(await league())
+      return getSnapshot(await league(), url.searchParams.get('wait') === '1')
     case 'GET /api/popularity':
-      return getPopularity(await league())
+      // Старые клиенты знают этот маршрут. Рейтинг крафта нельзя выдавать за долю персонажей.
+      throw new HttpError(503, 'Base popularity data is temporarily unavailable')
     case 'GET /api/exceptional':
       return getExceptionalScan(await league())
 

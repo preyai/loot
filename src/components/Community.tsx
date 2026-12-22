@@ -26,16 +26,3 @@ export function CommunityLink({ className = '' }: { className?: string }) {
     </a>
   )
 }
-
-/** Блок на стартовой странице: куда писать вопросы, идеи и об ошибках. */
-export function CommunityPanel() {
-  const { t } = useI18n()
-  if (!DISCORD_INVITE) return null
-  return (
-    <section className="panel community-panel">
-      <h2>{t('community.title')}</h2>
-      <p className="note">{t('community.text')}</p>
-      <CommunityLink />
-    </section>
-  )
-}

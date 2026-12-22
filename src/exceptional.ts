@@ -20,6 +20,7 @@ const TWO_SOCKET: [string, string][] = [
   ['weapon.staff', 'Staves'],
   ['weapon.talisman', 'Talismans'],
   ['weapon.twomace', 'Two Hand Maces'],
+  ['weapon.twosword', 'Two Hand Swords'],
 ]
 const ONE_SOCKET: [string, string][] = [
   ['armour.boots', 'Boots'],
@@ -28,8 +29,11 @@ const ONE_SOCKET: [string, string][] = [
   ['armour.gloves', 'Gloves'],
   ['armour.helmet', 'Helmets'],
   ['weapon.onemace', 'One Hand Maces'],
+  ['weapon.onesword', 'One Hand Swords'],
+  ['weapon.dagger', 'Daggers'],
   ['weapon.sceptre', 'Sceptres'],
-  ['armour.shield', 'Shields'],
+  // Трейд 1.0 сохраняет общую категорию для трёх новых классов щитов.
+  ['armour.shield', 'Tower Shields / Crest Shields / Targes'],
   ['weapon.spear', 'Spears'],
   ['weapon.wand', 'Wands'],
 ]

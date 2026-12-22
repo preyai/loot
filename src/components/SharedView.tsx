@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, applySaved, setActive, useAccount, type SharedFilter } from '../account'
+import { validConfig } from '../configValidation'
 import { useI18n } from '../i18n-react'
 import type { UpdateConfig } from '../store'
 import { Stars, StatsLine } from './CatalogView'
@@ -39,6 +40,7 @@ export function SharedView({ code, update }: Props) {
 
   if (notFound) return <p className="note note--error">{t('shared.notFound')}</p>
   if (!shared || shared.shareCode !== code) return <p className="note">{t('account.loading')}</p>
+  if (!validConfig(shared.config)) return <p className="note note--error">{t('config.invalid')}</p>
   const canInteract = me && !shared.own
 
   return (

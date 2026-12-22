@@ -29,6 +29,7 @@ export interface DroppedItem {
   mirrored: boolean
   enchanted: boolean
   twiceCorrupted: boolean
+  identified?: boolean
   /** Названия явных свойств (если известны) — для HasExplicitMod с названиями. */
   mods?: string[]
   /** Число явных свойств (для HasExplicitMod с подсчётом). */
@@ -111,8 +112,7 @@ const BOOLEAN: Record<string, (item: DroppedItem) => boolean> = {
   Mirrored: (i) => i.mirrored,
   AnyEnchantment: (i) => i.enchanted,
   TwiceCorrupted: (i) => i.twiceCorrupted,
-  // В предпросмотре все вещи неопознанные: так они и выпадают.
-  Identified: () => false,
+  Identified: (i) => i.identified ?? (i.rarity === 'Normal' || i.mods !== undefined),
 }
 
 /** Условия, которые понимает предпросмотр; остальные считаются невыполненными. */
@@ -144,7 +144,7 @@ export function matchCondition(condition: string, item: DroppedItem, area: numbe
     // Наш приём «>=N "a" "o" …»: любое свойство содержит гласную, поэтому это просто «не меньше N свойств».
     if (wanted.every((v) => /^[aeiouy]$/.test(v))) return count ? compare(item.explicitMods, op || '>=', need) : false
     // Свойства по названию: сколько из перечисленных есть на предмете. Свойства неизвестны (неопознан) — нет.
-    if (!item.mods) return false
+    if (!item.mods || !BOOLEAN.Identified(item)) return false
     return compare(wanted.filter((w) => item.mods!.some((m) => m.includes(w))).length, op || '>=', need)
   }
   if (name in BOOLEAN) return BOOLEAN[name](item) === (arg.trim() === 'True')

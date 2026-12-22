@@ -1,4 +1,5 @@
 import { BASE_CLASSES, classesOf, classNames, EMPTY_RULE, GEAR_CLASSES, POPULAR_SHARE, popularBases, topBases } from './bases'
+import { ratedBases } from './baseRating'
 import { GEAR_STYLES } from './gearStyles'
 import { keyOf, type T } from './i18n'
 import type { BaseRule, Config, Rarity, Rgba, TierId, TierStyle, Visibility } from './types'
@@ -8,9 +9,9 @@ type Draft = Omit<BaseRule, 'id'>
 const known = (names: string[]) => names.filter((n) => BASE_CLASSES.some((c) => c.name === n))
 
 // У этих классов обычно два гнезда, у остальных одно — больше бывает только у исключительных вещей.
-const TWO_SOCKET_CLASSES = known(['Body Armours', 'Bows', 'Crossbows', 'Quarterstaves', 'Staves', 'Talismans', 'Two Hand Maces'])
+const TWO_SOCKET_CLASSES = known(['Body Armours', 'Bows', 'Crossbows', 'Quarterstaves', 'Staves', 'Talismans', 'Two Hand Maces', 'Two Hand Swords'])
 const ONE_SOCKET_CLASSES = known([
-  'Boots', 'Bucklers', 'Foci', 'Gloves', 'Helmets', 'One Hand Maces', 'Sceptres', 'Shields', 'Spears', 'Wands',
+  'Boots', 'Bucklers', 'Foci', 'Gloves', 'Helmets', 'One Hand Maces', 'One Hand Swords', 'Daggers', 'Sceptres', 'Tower Shields', 'Crest Shields', 'Targes', 'Spears', 'Wands',
 ])
 const JEWELLERY = classNames('jewellery')
 const FLASKS = classNames('flasks')
@@ -36,10 +37,14 @@ const quiet = (rarity: Rarity): TierStyle => ({
   icon: null,
 })
 
+export const RECOMMENDED_BASES = [...new Set([...topBases(GEAR_CLASSES), ...ratedBases(GEAR_CLASSES, 'S')])]
+
 /** Кирпичики, из которых собраны наборы. Слои повторяют устройство фильтра NeverSink. */
 function blocks(shares: Record<string, number> | null, t: T) {
-  // Популярность с poe.ninja могла не загрузиться — тогда «хорошими» считаем старшие базы каждого класса.
-  const good = shares ? popularBases(GEAR_CLASSES, shares, POPULAR_SHARE) : topBases(GEAR_CLASSES)
+  // Даже частичный снимок может добавить базы, но не исключить старшие базы других классов.
+  const good = shares
+    ? [...new Set([...RECOMMENDED_BASES, ...popularBases(GEAR_CLASSES, shares, POPULAR_SHARE)])]
+    : RECOMMENDED_BASES
   const onGood = { classes: classesOf(good), bases: good }
   const rule = (name: string, fields: Partial<Draft>): Draft => ({ ...EMPTY_RULE, name, ...fields })
 
@@ -256,6 +261,15 @@ export const RULE_PRESETS: RulePreset[] = [
   },
 ]
 
+export const PRESET_VERSION = 2
+
+/** Ручные исключения должны проверяться до общих правил и скрытий набора. */
+export function insertRules(rules: BaseRule[], added: BaseRule[]): BaseRule[] {
+  let at = 0
+  while (rules[at]?.source === 'trade' || rules[at]?.source === 'chancing') at++
+  return [...rules.slice(0, at), ...added, ...rules.slice(at)]
+}
+
 /**
  * Заменяет правила баз набором; уровень области для скрытия остаётся тем, что выбрал пользователь.
  * Правила, созданные опросом трейда, сохраняются и остаются первыми.
@@ -272,6 +286,7 @@ export function applyPreset(
   const rules = [...(chancing ? [chancing] : []), ...preset.make(shares, t)]
   return {
     ...config,
+    presetVersion: PRESET_VERSION,
     baseRules: [
       ...config.baseRules.filter((rule) => rule.source === 'trade'),
       ...rules.map((rule) => ({ ...rule, id: crypto.randomUUID() })),

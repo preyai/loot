@@ -1,0 +1,235 @@
+/* Список правил. Номер всегда относится к полному фильтру, даже при поиске. */
+.base-rules .page-header { margin-bottom: 12px }
+.base-rules .create-rule { padding: 10px 16px }
+.base-rules .rule-tools { margin: 20px 0; gap: 8px; align-items: stretch }
+.rule-tools button { font-size: 13px; background: var(--panel); padding: 8px 12px }
+.rule-tools .icon { color: var(--muted) }
+.rule-tools button[aria-expanded='true'] { color: var(--accent); background: var(--tint); border-color: var(--gold-dim) }
+.rule-tools button[aria-expanded='true'] .icon { transform: rotate(180deg); color: inherit }
+.rule-filter { margin: 20px 0 14px; padding-top: 20px; border-top: 1px solid var(--line) }
+.rule-filter input { flex: 1 1 280px }
+.rule-filter select { width: 246px; max-width: 100% }
+.rule-filter :is(input, select) { height: 40px; background-color: var(--panel) }
+.base-rules .rule { margin-bottom: 9px; padding: 10px 15px 13px }
+.rule > header {
+  display: grid;
+  grid-template-columns: auto minmax(38px, max-content) 17px minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "grip order enabled heading sample tools"
+    ". . . scope scope scope"
+    ". . . conditions conditions conditions"
+    ". . . list list list";
+  align-items: center;
+  column-gap: 12px;
+}
+.rule > header > .rule-grip { grid-area: grip }
+.rule > header > .count { grid-area: order; white-space: nowrap }
+.rule > header > input { grid-area: enabled }
+.rule > header > .ground { grid-area: sample; min-height: 32px; max-width: 100%; padding: 2px 6px }
+.rule > header > .actions { grid-area: tools; gap: 4px; justify-content: flex-end }
+.rule-heading { grid-area: heading; display: flex; gap: 11px; align-items: center }
+.rule-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0 }
+.rule .rule-summary {
+  justify-content: flex-start; padding: 0; border: 0; background: none; font-size: 15px; font-weight: 580;
+  text-align: left; overflow-wrap: anywhere;
+}
+.rule .rule-summary:hover:not(:disabled) { background: none; color: var(--accent) }
+.rule-action {
+  display: inline-flex; gap: 6px; align-items: center; flex: none; padding: 3px 8px; border-radius: 6px;
+  font-size: 12px; font-weight: 570; color: #85dcb4; background: #4fd89814;
+}
+.rule-action[data-action='hide'] { color: #ff9a94; background: #ff776419 }
+.rule--off .rule-action { background: #2b2e33; color: #b7bac2 }
+.rule--off :is(.rule-summary, .ground, .rule-scope, .rule-conditions) { opacity: .63 }
+.rule-conditions { grid-area: conditions; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere }
+.rule-edit { font-size: 13px; min-height: 34px; margin-right: 4px }
+
+.rule .rule-scope {
+  grid-area: scope; display: flex; gap: 8px; align-items: baseline; justify-self: start; max-width: 100%;
+  text-align: left; padding: 2px 0; border: 0; background: none; font-size: 13px; line-height: 1.45; font-weight: 450;
+}
+.rule .rule-scope:hover:not(:disabled) { background: none }
+.scope-label { flex: none; color: #a3a8b4 }
+.scope-names { color: #e2e4e9; overflow-wrap: anywhere }
+.scope-extra { margin-left: 4px; white-space: nowrap; font-size: 12px; font-weight: 550; color: var(--gold) }
+.rule-scope .icon { align-self: center; color: #a3a8b4 }
+button.rule-scope:hover :is(.scope-label, .icon), button.rule-scope[aria-expanded=true] :is(.scope-label, .icon) { color: var(--accent) }
+.rule mark { color: #ffbe89; background: var(--tint); padding: 2px 4px; border-radius: 4px }
+.scope-names > mark { margin-left: 8px }
+.scope-list {
+  grid-area: list; margin-top: 12px; padding: 14px 16px; max-height: min(340px, 42dvh); overflow: auto;
+  background: var(--inset); border: 1px solid var(--line); border-radius: 9px; scrollbar-width: thin;
+}
+.scope-list > div + div { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line) }
+.scope-list h4 { display: flex; gap: 7px; align-items: baseline; margin: 0 0 6px; font-size: 13px; font-weight: 600 }
+.scope-list ul {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 5px 16px;
+  margin: 0; padding: 0; list-style: none; font-size: 13px; color: #c4c7ce; overflow-wrap: anywhere;
+}
+@media (min-width: 761px) and (max-width: 1190px) {
+  .rule > header { column-gap: 8px }
+  .rule > header .rule-edit { font-size: 0; gap: 0; width: 34px; padding: 0 }
+}
+button.icon-btn { width: 34px; height: 34px; padding: 0; color: #b6bac5; background: transparent; border-color: transparent; flex: none }
+
+/* Отдельный черновик с постоянно доступными отменой и сохранением. */
+body:has(.rule-editor[open]) { overflow: hidden }
+.rule-editor {
+  --pad: 26px;
+  padding: 0; width: min(876px, 96vw); max-width: none; height: min(770px, 93dvh); max-height: none;
+  border: 1px solid #393b42; border-radius: 17px; background: var(--panel); color: var(--text);
+  box-shadow: 0 20px 80px #0008; overflow: hidden;
+}
+.rule-editor[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; grid-template-columns: minmax(0,1fr) }
+.rule-editor::backdrop { background: #07080bd4; backdrop-filter: blur(3px) }
+.editor-top { padding: 18px var(--pad) 0; border-bottom: 1px solid var(--line) }
+.editor-top header { display: flex; align-items: center; gap: 15px; margin-bottom: 16px }
+.editor-top h2 { margin: 0 auto 0 0; font-size: 22px; letter-spacing: -.03em }
+.editor-meta { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 20px; align-items: end }
+.rule-field { display: grid; gap: 6px; min-width: 0; color: #c4c6ce; font-size: 13px; font-weight: 500 }
+.rule-field input { width: 100%; height: 40px; color: var(--text); font-weight: 400; font-size: 14px }
+.rule-field input[aria-invalid=true] { border-color: var(--danger) }
+.segments { display: inline-flex; gap: 3px; padding: 3px; background: #101114; border: 1px solid var(--line); border-radius: 9px }
+.segments button { flex: 1 0 auto; padding: 5px 13px; border-radius: 6px; color: var(--muted); font-size: 13px; background: transparent; border-color: transparent }
+.segments button[aria-pressed=true] { background: #2b2e35; border-color: #3a3d45; color: white }
+.editor-meta .segments button[aria-pressed=true] .icon { color: var(--accent) }
+.editor-nav { display: flex; gap: 27px; padding-top: 11px }
+.editor-nav button { border: none; border-radius: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--muted); background: none; padding: 13px 1px }
+.editor-nav button:hover:not(:disabled) { background: none; color: white }
+.editor-nav button[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+.editor-nav .count { font-size: 11px; border-radius: 5px; background: #303238; padding: 1px 5px; color: #e2e3e7 }
+.editor-section { padding: 20px var(--pad) 22px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.editor-section[hidden] { display: none }
+.editor-section h3 { font-size: 15px; margin-bottom: 12px }
+.editor-section .note { font-size: 13px; margin-top: 12px }
+.rule-editor footer { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); gap: 12px; padding: 16px var(--pad); background: #151619 }
+.editor-result { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; font-size: 13px; line-height: 1.45; color: #b1b5c0 }
+.editor-result .ground { justify-content: center; flex: none; max-width: 48%; min-width: 84px }
+.rule-editor .editor-result .ground .item-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.editor-result > span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere }
+.rule-editor footer .actions { flex-shrink: 0; justify-content: flex-end }
+.rule-editor footer button { min-height: 40px }
+.rule-editor footer .primary { padding-inline: 16px }
+.rule-editor .danger { margin-right: 8px }
+
+/* Область действия правила */
+.scope-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; margin-bottom: 16px }
+.scope-row input { flex: 1 1 190px; min-height: 40px }
+.class-group { display: grid; grid-template-columns: 116px minmax(0,1fr); align-items: start; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line) }
+.class-group:first-child { padding-top: 4px }
+.class-group:last-child { padding-bottom: 0; border: none }
+.class-group .chip-group {
+  flex-direction: column; align-items: flex-start; gap: 3px; padding: 4px 0; text-align: left; color: var(--text);
+  background: none; border: 0; border-radius: 0; font-size: 13px; font-weight: 580; overflow-wrap: anywhere;
+}
+.class-group .chip-group:hover:not(:disabled) { background: none }
+.group-toggle { font-weight: 410; color: var(--muted); font-size: 12px }
+.chip-group:hover .group-toggle { color: var(--accent) }
+.class-chips { display: flex; flex-wrap: wrap; gap: 6px }
+.rule-editor .chip { position: relative; font-size: 13px; background: #212328; color: #d3d5dc; padding: 6px 12px; font-weight: 430; overflow-wrap: anywhere }
+.rule-editor button.chip[aria-pressed=true], .style-options button[aria-pressed=true] { color: #ffc18d; border-color: #cc884f; background: var(--tint) }
+.rule-editor .chip[aria-pressed=true] { padding-inline: 18px 6px }
+.rule-editor .chip[aria-pressed=true]::before { content: ''; position: absolute; left: 5px; width: 8px; height: 4px; border: solid var(--accent); border-width: 0 0 1.7px 1.7px; transform: translateY(-1px) rotate(-45deg) }
+.base-picker h3 { margin-top: 20px }
+.base-filters select { flex: 1 1 170px }
+.base-filters { margin-bottom: 12px }
+.base-filters button { font-size: 13px }
+.quick-pick { font-size: 13px; margin: 14px 0 }
+.quick-pick summary, .extra-conditions summary { color: var(--gold); font-weight: 500 }
+.quick-pick .actions { margin-top: 8px }
+.base-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(345px, 100%),1fr)); gap: 8px }
+.base-card {
+  padding: 12px; gap: 10px; align-items: center; cursor: pointer; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto;
+  background: var(--inset); border: 1px solid var(--line); border-radius: 9px;
+}
+.base-card:hover { border-color: #656873 }
+.base-card:has(input:checked) { border-color: var(--gold-dim); background: var(--tint) }
+.base-icon { object-fit: contain; width: 44px; height: 52px }
+span.base-icon { display: grid; place-items: center; color: var(--muted) }
+.base-info { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; overflow-wrap: anywhere }
+.base-info .count { white-space: normal }
+.base-card-name { font-size: 14px; font-weight: 570; line-height: 1.3 }
+.base-card-links { display: grid; gap: 6px; font-size: 12px; text-align: right }
+.load-bases { margin-top: 12px; width: 100% }
+
+/* Условия и оформление */
+.condition-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px 18px; margin-block: 20px; align-items: end }
+.rule-editor .rarities .chip { padding-block: 7px }
+.rarities [data-rarity=Magic] { color: #a4afff }
+.rarities [data-rarity=Rare] { color: #f0da83 }
+.extra-conditions { border-top: 1px solid var(--line); padding-top: 15px; margin-top: 18px }
+.extra-conditions[open] summary { margin-bottom: 14px }
+.extra-conditions .actions { margin-top: 12px; align-items: end }
+.mods-field { flex: 1 1 240px }
+.style-options { margin-bottom: 20px }
+.style-options button { background: var(--inset); padding: 7px }
+.style-options .item-label { white-space: normal; overflow-wrap: anywhere }
+.rule-editor .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 355px), 1fr)); gap: 12px 24px }
+.rule-editor .field { min-width: 0 }
+.rule-editor .fields .note { margin: 0 }
+
+@media (max-width: 760px) {
+  .base-rules .page-header { gap: 12px }
+  .rule-tools { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
+  .rule-tools button { padding: 8px; justify-content: space-between; text-align: left; overflow-wrap: anywhere }
+  .rule-filter .check, .rule-filter select { width: 100% }
+  .base-rules .rule { padding: 12px }
+  .rule > header {
+    grid-template-columns: auto auto 17px minmax(0,1fr);
+    grid-template-areas:
+      "grip order enabled action"
+      "title title title title"
+      "scope scope scope scope"
+      "conditions conditions conditions conditions"
+      "list list list list"
+      "sample sample sample tools";
+    column-gap: 9px;
+  }
+  .rule-heading { display: contents }
+  .rule-action { grid-area: action; justify-self: end; max-width: 100%; overflow-wrap: anywhere }
+  .rule-title { grid-area: title; margin: 9px 0 3px }
+  .rule > header > .ground { margin-top: 9px; justify-self: start; min-width: 0 }
+  .rule > header .actions { margin-top: 9px; gap: 2px }
+  .rule > header .rule-edit { font-size: 12px; padding-inline: 8px; gap: 5px }
+  .rule > header .icon-btn { width: 30px }
+  .rule .rule-scope { gap: 6px; font-size: 12px }
+  .scope-label { max-width: min(42vw, 154px); overflow-wrap: anywhere }
+  .scope-list { padding: 10px 12px }
+  .rule-editor { --pad: 16px; height: 100dvh; width: 100vw; border: 0; border-radius: 0 }
+  .editor-top { padding-top: 12px }
+  .editor-top header { margin-bottom: 10px }
+  .editor-top h2 { font-size: 19px }
+  .editor-meta { grid-template-columns: 1fr; gap: 8px }
+  .editor-meta > div.rule-field { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+  .segments { max-width: 100% }
+  .segments button { flex: 1 1 auto; padding: 5px 9px; overflow-wrap: anywhere; gap: 6px }
+  .editor-nav { gap: 4px; padding-top: 5px }
+  .editor-nav button { flex: 1 1 auto; font-size: 13px; padding-block: 11px; gap: 4px; overflow-wrap: anywhere }
+  .editor-nav .icon { display: none }
+  .editor-section { padding-block: 16px }
+  .scope-row { gap: 9px }
+  .scope-row .segments { width: 100% }
+  .class-group { grid-template-columns: 1fr; gap: 9px; padding-block: 12px }
+  .class-group .chip-group { flex-direction: row; width: 100%; justify-content: space-between }
+  .condition-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+  .rule-editor footer { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding-block: 10px max(12px,env(safe-area-inset-bottom)) }
+  .rule-editor footer .actions { gap: 6px }
+  .rule-editor footer .actions button { padding-inline: 9px; font-size: 13px }
+  .rule-editor footer .primary { flex: 1 }
+  .rule-editor .danger { margin-right: auto }
+  .editor-result { font-size: 12px; gap: 8px }
+  .editor-result .ground { padding: 2px 4px; min-height: 28px }
+  .editor-result .ground .item-label { font-size: 14px !important }
+}
+@media (min-height: 650px) {
+  .scope-row { position: sticky; top: -20px; z-index: 1; padding-block: 12px; margin-block: -12px 4px; background: var(--panel) }
+  .editor-section { scroll-padding-top: 70px }
+}
+@media (max-width: 760px) and (min-height: 650px) {
+  .scope-row { top: -16px }
+  .editor-section { scroll-padding-top: 116px }
+}
+@media (max-height: 530px) {
+  .rule-editor[open] { display: block; overflow: auto }
+  .editor-section { overflow: visible }
+}

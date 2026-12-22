@@ -13,6 +13,7 @@ export type SectionId =
   | 'soulcores'
   | 'idols'
   | 'verisium'
+  | 'forgemarks'
   | 'lineage'
   | 'gems'
   | 'tablets'
@@ -117,8 +118,9 @@ export interface ExceptionalScan {
 }
 
 export interface League {
+  /** Идентификатор для запросов к экономике poe.ninja. В фильтре и на трейде остаётся имя. */
+  id: string
   name: string
-  hardcore: boolean
 }
 
 /** Валюта, в которой задаются пороги и показываются цены. */
@@ -202,8 +204,8 @@ export interface BaseRule {
   tier: TierId
   /** Своё оформление правила; если задано, тир не используется. */
   style?: TierStyle
-  /** Правило создано опросом трейда и будет заменено следующим опросом. */
-  source?: 'trade'
+  /** Только правила трейда заменяются следующим опросом. */
+  source?: 'trade' | 'chancing'
 }
 
 /** Группа тиров путевых камней с общим оформлением: t16 — тир 16, t12 — тиры 12–14 и т. д. */
@@ -242,6 +244,10 @@ export interface GoldConfig {
 export type ExtraChoice = TierId | 'hide' | 'off'
 
 export interface Config {
+  /** До первой версии поля не было. */
+  configVersion?: number
+  /** Версия списков баз в применённом наборе. */
+  presetVersion?: number
   /** Название фильтра — имя файла и строка в списке фильтров игры. */
   filterName: string
   /** Язык интерфейса и названий предметов. В файле фильтра имена всегда английские. */

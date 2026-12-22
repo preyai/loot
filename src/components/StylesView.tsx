@@ -1,4 +1,5 @@
 import { DEFAULT_CONFIG } from '../defaults'
+import { validRates } from '../marketHealth'
 import { keyOf } from '../i18n'
 import { useI18n } from '../i18n-react'
 import type { UpdateConfig } from '../store'
@@ -16,15 +17,15 @@ const SAMPLE_ITEM = 'Divine Orb'
 function TierEditor({ id, style, onChange }: { id: TierId; style: TierStyle; onChange: (s: TierStyle) => void }) {
   const { t, name } = useI18n()
   return (
-    <section className="tier-editor">
-      <h2>{t(keyOf('tier', id))}</h2>
-
-      <div className="ground ground--wide">
-        <ItemLabel name={name(SAMPLE_ITEM)} style={style} />
-      </div>
-
+    <details className="tier-editor">
+      <summary>
+        {t(keyOf('tier', id))}
+        <span className="ground">
+          <ItemLabel name={name(SAMPLE_ITEM)} style={style} />
+        </span>
+      </summary>
       <StyleFields id={id} style={style} onChange={onChange} />
-    </section>
+    </details>
   )
 }
 
@@ -50,7 +51,7 @@ export function StylesView({ config, update, snapshot }: Props) {
         <h2>{t('styles.thresholds')}</h2>
         <p className="note">
           {t('styles.thresholdsNote')}
-          {rates &&
+          {rates && validRates(rates) &&
             ` ${t('styles.rates', { exalted: Math.round(perDivine('exalted', rates)), chaos: perDivine('chaos', rates).toFixed(1) })}`}
         </p>
         <ThresholdFields thresholds={config.thresholds} onChange={(thresholds) => update((c) => ({ ...c, thresholds }))} config={config} snapshot={snapshot} />

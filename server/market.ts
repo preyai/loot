@@ -1,3 +1,5 @@
+import { normalizeMarketItems, oldMarketName } from '../src/marketItems'
+import { completeMarket, MARKET_RETRY, MARKET_TTL, validRate } from '../src/marketHealth'
 import { SECTIONS, type Section } from '../src/sections'
 import type { League, MarketItem, MarketSnapshot, ModLine, SectionId, UniqueInfo } from '../src/types'
 import { scoutPrice, scoutPrices } from './scout'
@@ -5,9 +7,8 @@ import { readData, storedResource, writeData } from './storage'
 
 export const API = 'https://poe.ninja/poe2/api'
 const ICON_HOST = 'https://web.poecdn.com'
+const iconUrl = (image?: string) => !image ? '' : /^https?:\/\//i.test(image) ? image : ICON_HOST + image
 export const HEADERS = { 'User-Agent': 'exile-filter/0.1 (+https://exile-filter.com)', Accept: 'application/json' }
-// poe.ninja сам кэширует ответы на 30 минут, чаще спрашивать бессмысленно.
-const TTL_MS = 30 * 60 * 1000
 /** Меньше лотов — цена ненадёжна: пара выставленных «за миллион» даёт абсурдное среднее. */
 const MIN_LISTINGS = 5
 
@@ -83,11 +84,38 @@ async function getJson<T>(url: string): Promise<T> {
 
 const LEAGUES_TTL_MS = 60 * 60 * 1000
 
-const leagueList = storedResource('leagues', LEAGUES_TTL_MS, async () => {
-  const state = await getJson<{ economyLeagues: { name: string; hardcore: boolean }[] }>(`${API}/data/index-state`)
-  const leagues: League[] = state.economyLeagues.map(({ name, hardcore }) => ({ name, hardcore }))
-  return { fetchedAt: new Date().toISOString(), leagues }
-})
+interface LeagueList {
+  fetchedAt: string
+  leagues: League[]
+  etag?: string
+}
+
+/** Первой идёт текущая лига. Пустой или неоднозначный ответ не должен заменить рабочий список. */
+export function parseLeagues(data: unknown): League[] {
+  if (!Array.isArray(data) || !data.length) throw new Error('Пустой список лиг poe.ninja')
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  return data.map((entry) => {
+    const id = typeof entry?.id === 'string' ? entry.id.trim() : ''
+    const name = typeof entry?.name === 'string' ? entry.name.trim() : ''
+    if (!id || !name || ids.has(id) || names.has(name)) throw new Error('Некорректный список лиг poe.ninja')
+    ids.add(id)
+    names.add(name)
+    return { id, name }
+  })
+}
+
+async function loadLeagues(_key: string, previous?: LeagueList): Promise<LeagueList> {
+  const headers = previous?.etag ? { ...HEADERS, 'If-None-Match': previous.etag } : HEADERS
+  const res = await fetch(`${API}/economy/leagues`, { headers, signal: AbortSignal.timeout(20_000) })
+  const fetchedAt = new Date().toISOString()
+  if (res.status === 304 && previous) return { ...previous, fetchedAt }
+  if (!res.ok) throw new Error(`poe.ninja ответил ${res.status} при загрузке лиг`)
+  return { fetchedAt, leagues: parseLeagues(await res.json()), etag: res.headers.get('etag') ?? undefined }
+}
+
+// Старые снимки содержали только названия, без id.
+const leagueList = storedResource('leagues-v2', LEAGUES_TTL_MS, loadLeagues)
 
 export async function getLeagues(): Promise<League[]> {
   return (await leagueList.get('all')).leagues
@@ -116,7 +144,7 @@ export function groupUniques(lines: NonNullable<UniqueOverview['lines']>, sectio
   })
 }
 
-function exchangeItems(overview: ExchangeOverview, section: SectionId, seen: Set<string>): MarketItem[] {
+export function exchangeItems(overview: ExchangeOverview, section: SectionId, seen: Set<string>): MarketItem[] {
   const prices = new Map((overview.lines ?? []).map((l) => [l.id, l.primaryValue]))
   const items: MarketItem[] = []
   for (const it of overview.items ?? []) {
@@ -124,7 +152,7 @@ function exchangeItems(overview: ExchangeOverview, section: SectionId, seen: Set
     if (seen.has(it.name)) continue
     seen.add(it.name)
     // У новинок лиги poe.ninja картинку не отдаёт: оставляем пусто, недостающие иконки добирает fillMissingIcons.
-    items.push({ name: it.name, icon: it.image ? ICON_HOST + it.image : '', section, divine: prices.get(it.id) ?? null })
+    items.push({ name: it.name, icon: iconUrl(it.image), section, divine: prices.get(it.id) ?? null })
   }
   return items
 }
@@ -156,7 +184,7 @@ const exchangeCatalog = storedResource<ExchangeCatalog>('catalog', CATALOG_TTL_M
     // «sep» — разделители списка: заголовки подгрупп и пустые строки, а не предметы.
     groups[group.id] = group.entries
       .filter((e) => e.id !== 'sep' && e.text)
-      .map((e) => ({ name: e.text, icon: e.image ? ICON_HOST + e.image : '' }))
+      .map((e) => ({ name: e.text, icon: iconUrl(e.image) }))
   }
   return { fetchedAt: new Date().toISOString(), groups }
 })
@@ -209,12 +237,14 @@ async function fillMissingIcons(items: MarketItem[]): Promise<void> {
 }
 
 async function loadSnapshot(league: string): Promise<MarketSnapshot> {
+  const current = (await getLeagues()).find((entry) => entry.name === league)
+  if (!current) throw new Error(`Нет данных экономики для лиги «${league}»`)
   const load = (section: Section) => {
     const path = section.unique || section.bases ? 'stash/current/item' : 'exchange/current'
     return Promise.all(
       section.ninja.map((type) =>
         getJson<ExchangeOverview & UniqueOverview>(
-          `${API}/economy/${path}/overview?league=${encodeURIComponent(league)}&type=${type}`,
+          `${API}/economy/${path}/overview?league=${encodeURIComponent(current.id)}&type=${type}`,
         ),
       ),
     )
@@ -236,7 +266,7 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
   const items: MarketItem[] = []
   const failed: SectionId[] = []
   const seen = new Set<string>()
-  let rates = { exalted: 0, chaos: 0 }
+  const rates = { exalted: 0, chaos: 0 }
 
   results.forEach((result, i) => {
     const section = SECTIONS[i]
@@ -251,7 +281,8 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
     }
     for (const overview of result.value) {
       const { exalted, chaos } = overview.core?.rates ?? {}
-      if (exalted) rates = { exalted, chaos: chaos ?? 0 }
+      if (exalted && validRate(exalted)) rates.exalted = exalted
+      if (chaos && validRate(chaos)) rates.chaos = chaos
       items.push(...exchangeItems(overview, section.id, seen))
     }
   })
@@ -261,31 +292,41 @@ async function loadSnapshot(league: string): Promise<MarketSnapshot> {
 
   // Предметы без цены — после всех разделов с ценами: если poe.ninja отнёс предмет к другому разделу, он там и останется.
   for (const section of SECTIONS) {
-    if (failed.includes(section.id) || !section.trade) continue
+    if (!section.trade) continue
     if (catalog) items.push(...catalogItems(catalog, section, seen))
-    else if (section.ninja.length === 0) failed.push(section.id)
+    else if (section.ninja.length === 0 && !failed.includes(section.id)) failed.push(section.id)
   }
+  const normalizedItems = normalizeMarketItems(items)
   // Обычные предметы (не уники и не плитки) — по ценам poe2scout, если они там есть.
   if (scout) {
     const priced = new Set(SECTIONS.filter((s) => !s.unique && !s.bases).map((s) => s.id))
-    for (const item of items) {
+    for (const item of normalizedItems) {
       if (!priced.has(item.section)) continue
+      const oldName = oldMarketName(item.name)
       const price = scoutPrice(scout, item.name, item.divine)
+        ?? (oldName ? scoutPrice(scout, oldName, item.divine) : null)
       if (price === null) continue
       item.divine = price
       item.priceSource = 'poe2scout'
     }
     // Курс тоже с poe2scout: иначе его цены в exalted/chaos пересчитывались бы по чужому курсу.
-    rates = scout.rates
+    if (validRate(scout.rates.exalted)) rates.exalted = scout.rates.exalted
+    if (validRate(scout.rates.chaos)) rates.chaos = scout.rates.chaos
   }
-  await fillMissingIcons(items)
+  await fillMissingIcons(normalizedItems)
 
   const sources = scout ? ['poe2scout', 'poe.ninja'] : ['poe.ninja']
-  return { league, fetchedAt: new Date().toISOString(), rates, sources, items, failed }
+  return { league, fetchedAt: new Date().toISOString(), rates, sources, items: normalizedItems, failed }
 }
 
 /** Снимки цен по лигам: хранятся на диске и обновляются не чаще раза в TTL. */
 // «v2» в имени: в снимках появились свойства уников, старые файлы под новый формат не годятся.
-export const snapshots = storedResource('market-v2', TTL_MS, loadSnapshot)
+export const snapshots = storedResource('market-v2', MARKET_TTL, loadSnapshot, completeMarket, MARKET_RETRY)
 
-export const getSnapshot = (league: string) => snapshots.get(league)
+export async function getSnapshot(league: string, waitForRefresh = false): Promise<MarketSnapshot> {
+  // При повторной попытке дожидаемся обновления, если оно уже разрешено кэшем.
+  if (waitForRefresh) await snapshots.refreshIfStale(league)
+  const snapshot = await snapshots.get(league)
+  // Свежий каталог не обязателен для исправления уже сохранённого снимка.
+  return { ...snapshot, items: normalizeMarketItems(snapshot.items) }
+}

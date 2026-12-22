@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Каталог с собранными данными: цены, популярность баз, результаты опроса трейда. */
+/** Каталог с сохранёнными лигами, ценами и результатами опроса трейда. */
 export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data')
 
 /** Имя файла из ключа (названия лиги): без разделителей пути, какие бы символы ни были в ключе. */
@@ -42,12 +42,16 @@ export interface StoredResource<T> {
 export function storedResource<T extends Stored>(
   name: string,
   ttlMs: number,
-  load: (key: string) => Promise<T>,
+  load: (key: string, previous?: T) => Promise<T>,
+  complete: (value: T) => boolean = () => true,
+  retryMs = 5 * 60_000,
 ): StoredResource<T> {
   const memory = new Map<string, T>()
   const inFlight = new Map<string, Promise<T>>()
   const file = (key: string) => path.join(name, fileNameFor(key))
-  const isStale = (value: T) => Date.now() - Date.parse(value.fetchedAt) > ttlMs
+  const retryAt = new Map<string, number>()
+  const isStale = (key: string, value: T) =>
+    Date.now() >= (retryAt.get(key) ?? 0) && (!complete(value) || !(Date.now() - Date.parse(value.fetchedAt) <= ttlMs))
 
   const peek = async (key: string) => {
     const known = memory.get(key)
@@ -61,11 +65,25 @@ export function storedResource<T extends Stored>(
   const refresh = (key: string) => {
     let pending = inFlight.get(key)
     if (!pending) {
-      pending = load(key)
+      pending = load(key, memory.get(key))
         .then(async (value) => {
+          // Неполные данные годятся для первого запуска. Не затираем ими последний полный снимок.
+          if (!complete(value)) {
+            retryAt.set(key, Date.now() + retryMs)
+            const previous = memory.get(key)
+            if (previous && complete(previous)) return previous
+            memory.set(key, value)
+            return value
+          }
+          retryAt.delete(key)
           memory.set(key, value)
           await writeData(file(key), value)
           return value
+        })
+        .catch((error) => {
+          // При сбое обновления не повторяем запрос при каждом чтении старого снимка.
+          if (memory.has(key)) retryAt.set(key, Date.now() + retryMs)
+          throw error
         })
         .finally(() => inFlight.delete(key))
       inFlight.set(key, pending)
@@ -77,14 +95,14 @@ export function storedResource<T extends Stored>(
     async get(key) {
       const saved = await peek(key)
       if (!saved) return refresh(key)
-      if (isStale(saved)) {
+      if (isStale(key, saved)) {
         refresh(key).catch((e: unknown) => console.warn(`${name}: не удалось обновить «${key}»: ${e instanceof Error ? e.message : e}`))
       }
       return saved
     },
     async refreshIfStale(key) {
       const saved = await peek(key)
-      if (!saved || isStale(saved)) await refresh(key)
+      if (!saved || isStale(key, saved)) await refresh(key)
     },
   }
 }

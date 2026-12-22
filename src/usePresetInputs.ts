@@ -15,5 +15,7 @@ export function usePresetInputs(config: Config, snapshot: MarketSnapshot | null)
     const bases = chancingBases(snapshot.items, CHANCING_MIN_DIVINE)
     return bases.length ? chancingRule(bases, formatPrice(CHANCING_MIN_DIVINE, rates, config.currency, t), t) : null
   }, [snapshot, rates, config.currency, t])
-  return { popularity, shares: popularity.data?.shares ?? null, chancing }
+  const ready = !!snapshot && snapshot.league === config.league && snapshot.items.length > 0 && !popularity.loading
+    && !snapshot.failed.some((section) => section.startsWith('uq-'))
+  return { popularity, shares: popularity.data?.shares ?? null, chancing, ready }
 }

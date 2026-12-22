@@ -1,5 +1,6 @@
 import type { Config, Currency, Rgba, TierId, TierStyle } from './types'
 import { DEFAULT_GOLD } from './gold'
+import { CONFIG_VERSION } from './configValidation'
 import { DEFAULT_WAYSTONES } from './waystones'
 
 /** title — имя предмета-валюты в игре (английское); на экране переводится как любое имя предмета. */
@@ -87,6 +88,7 @@ export const UNIQUE_TIERS: Record<TierId, TierStyle> = {
 }
 
 export const DEFAULT_CONFIG: Config = {
+  configVersion: CONFIG_VERSION,
   filterName: 'ExileFilter',
   language: 'ru',
   league: null,

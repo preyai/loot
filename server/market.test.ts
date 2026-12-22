@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SECTIONS } from '../src/sections'
-import { catalogItems, groupBases, groupUniques, plainText } from './market'
+import { catalogItems, exchangeItems, groupBases, groupUniques, plainText } from './market'
 
 const line = (name: string, baseType: string, primaryValue: number, listingCount = 100) => ({
   name,
@@ -118,4 +118,16 @@ describe('catalogItems', () => {
     expect(catalogItems(catalog, section('idols'), seen)).toEqual([])
     expect(catalogItems(catalog, section('currency'), seen)).toEqual([])
   })
+})
+
+it('использует абсолютные URL иконок poe.ninja 1.0, сохраняя поддержку старых относительных путей', () => {
+  const full = 'https://assets.poe.ninja/poe2/items/bloodvial.webp'
+  const items = exchangeItems({ items: [
+    { id: 'bloodvial', name: 'Bloodvial of Eldra', image: full },
+    { id: 'iron', name: 'Crimson Iron', image: '/items/iron.png' },
+  ], lines: [{ id: 'bloodvial', primaryValue: 0.1 }] }, 'forgemarks', new Set())
+  expect(items).toMatchObject([
+    { name: 'Bloodvial of Eldra', icon: full, divine: 0.1 },
+    { name: 'Crimson Iron', icon: 'https://web.poecdn.com/items/iron.png', divine: null },
+  ])
 })

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { generateFilter } from '../filter'
 import { filterFileName, GAME_FOLDER_NAME, type GameFolder } from '../gameFolder'
 import { useI18n } from '../i18n-react'
+import { Icon } from './Icon'
 import { getSound, soundsInFilter, useSoundLibrary } from '../soundLibrary'
 import type { UpdateConfig } from '../store'
 import type { Config, MarketSnapshot } from '../types'
@@ -24,25 +25,26 @@ interface Props {
   gameFolder: GameFolder
 }
 
-/** Название фильтра, папка игры и итог последнего сохранения — на странице экспорта и на стартовой. */
-export function FilterTarget({ config, update, gameFolder }: Omit<Props, 'snapshot'>) {
-  const { t, locale } = useI18n()
-  const file = filterFileName(config.filterName)
-  const { supported, folder, choose, status } = gameFolder
+export function FilterName({ config, update }: Pick<Props, 'config' | 'update'>) {
+  const { t } = useI18n()
+  return (
+    <label className="filter-name">
+      {t('export.name')}
+      <span className="filename">
+        <Icon name="file" />
+        <input type="text" maxLength={60} value={config.filterName} placeholder="ExileFilter"
+          onChange={(e) => update((c) => ({ ...c, filterName: e.target.value }))} />
+        <span>.filter</span>
+      </span>
+    </label>
+  )
+}
+
+export function FolderSettings({ gameFolder }: Pick<Props, 'gameFolder'>) {
+  const { t } = useI18n()
+  const { supported, folder, choose } = gameFolder
   return (
     <>
-      <label className="check">
-        {t('export.name')}
-        <input
-          type="text"
-          maxLength={60}
-          value={config.filterName}
-          placeholder="ExileFilter"
-          onChange={(e) => update((c) => ({ ...c, filterName: e.target.value }))}
-        />
-      </label>
-      <p className="note">{t('export.nameHint', { file })}</p>
-
       <h2>{t('export.folderTitle')}</h2>
       {supported ? (
         <>
@@ -56,6 +58,14 @@ export function FilterTarget({ config, update, gameFolder }: Omit<Props, 'snapsh
       ) : (
         <p className="note">{t('export.noFolderApi')}</p>
       )}
+    </>
+  )
+}
+
+export function SaveStatus({ status }: Pick<GameFolder, 'status'>) {
+  const { t, locale } = useI18n()
+  return (
+    <>
       {status?.kind === 'saved' && (
         <p className="note note--ok">
           {t('export.saved', { file: status.file, time: status.at.toLocaleTimeString(locale) })}
@@ -92,7 +102,8 @@ export function ExportView({ snapshot, config, update, gameFolder }: Props) {
         <h1>{t('nav.export')}</h1>
         <div className="actions">
           <button onClick={copy}>{copied ? t('export.copied') : t('export.copy')}</button>
-          <button onClick={() => downloadFilter(text, config.filterName)}>{t('export.download', { file })}</button>
+          <button className={folder ? undefined : 'primary'} onClick={() => downloadFilter(text, config.filterName)}>
+            <Icon name="download" />{t('export.download', { file })}</button>
           {supported && folder && (
             <button className="primary" onClick={() => save(text, config.filterName)}>
               {t('export.save')}
@@ -102,7 +113,10 @@ export function ExportView({ snapshot, config, update, gameFolder }: Props) {
       </header>
 
       <section className="panel export-settings">
-        <FilterTarget config={config} update={update} gameFolder={gameFolder} />
+        <FilterName config={config} update={update} />
+        <p className="note">{t('export.nameHint', { file })}</p>
+        <FolderSettings gameFolder={gameFolder} />
+        <SaveStatus status={gameFolder.status} />
       </section>
 
       {sounds.length > 0 && (

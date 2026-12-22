@@ -5,6 +5,15 @@ import { RARITIES, type BaseRule, type TierId, type TierStyle } from './types'
 
 export type BaseGroup = 'weapon' | 'armour' | 'jewellery' | 'flasks' | 'jewels'
 
+export interface BaseStats {
+  pdps?: number
+  armour?: number
+  evasion?: number
+  energyShield?: number
+  ward?: number
+  implicit?: boolean
+}
+
 export interface BaseInfo {
   name: string
   /** Уровень, с которого база начинает выпадать. */
@@ -13,6 +22,8 @@ export interface BaseInfo {
   defence?: string
   /** Путь к иконке в игровых файлах, без «Art/2DItems/» и расширения. */
   icon?: string
+  /** Базовые характеристики до качества и случайных свойств. */
+  stats?: BaseStats
 }
 
 export interface BaseClass {
@@ -25,7 +36,7 @@ export interface BaseClass {
 /** Справочник собирается скриптом scripts/update-bases.mjs. */
 export const BASE_CLASSES = catalog as BaseClass[]
 
-const BASE_BY_NAME = new Map(BASE_CLASSES.flatMap((c) => c.bases.map((b) => [b.name, b] as const)))
+export const BASE_BY_NAME: ReadonlyMap<string, BaseInfo> = new Map(BASE_CLASSES.flatMap((c) => c.bases.map((b) => [b.name, b] as const)))
 
 /** Иконки лежат там же, откуда собран справочник, — в выгрузке игровых данных RePoE. */
 const ICON_HOST = 'https://repoe-fork.github.io/poe2/Art/2DItems'
@@ -196,17 +207,21 @@ export const POPULAR_SHARE = 0.03
 
 export function popularBases(classes: string[], shares: Record<string, number>, minShare: number): string[] {
   return BASE_CLASSES.filter((c) => classes.includes(c.name)).flatMap((c) =>
-    c.bases.filter((b) => (shares[b.name] ?? 0) >= minShare).map((b) => b.name),
+    c.bases.filter((b) => {
+      const share = shares[b.name]
+      return Number.isFinite(share) && share >= minShare && share <= 1
+    }).map((b) => b.name),
   )
 }
 
-export function popularRule(shares: Record<string, number>, t: T): Omit<BaseRule, 'id'> {
-  const classes = BASE_CLASSES.filter((c) => c.bases.some((b) => (shares[b.name] ?? 0) >= POPULAR_SHARE)).map((c) => c.name)
+export function popularRule(shares: Record<string, number>, t: T): Omit<BaseRule, 'id'> | null {
+  const bases = popularBases(BASE_CLASSES.map((c) => c.name), shares, POPULAR_SHARE)
+  if (!bases.length) return null
   return {
     ...EMPTY_RULE,
     name: t('template.popular'),
-    classes,
-    bases: popularBases(classes, shares, POPULAR_SHARE),
+    classes: classesOf(bases),
+    bases,
     rarities: ['Normal', 'Magic'],
     minItemLevel: 82,
   }

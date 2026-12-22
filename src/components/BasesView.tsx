@@ -16,6 +16,7 @@ import {
   type BaseInfo,
 } from '../bases'
 import { uniquesByBase } from '../chancing'
+import { BASE_RATINGS, ratedBases, type Grade } from '../baseRating'
 import { CURRENCIES } from '../defaults'
 import { baseOffers } from '../exceptional'
 import { keyOf, translateOr, type T } from '../i18n'
@@ -37,6 +38,7 @@ import {
   type UniqueInfo,
 } from '../types'
 import { ExceptionalPanel } from './ExceptionalPanel'
+import { GradeSelect, RatingBadge, RatingsPanel } from './RatingsPanel'
 import { ItemLabel, RARITY_TEXT } from './ItemLabel'
 import { StyleFields } from './StyleFields'
 import { EnglishName } from './ItemName'
@@ -94,6 +96,11 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
   const [query, setQuery] = useState('')
   const [minDrop, setMinDrop] = useState(65)
   const [minShare, setMinShare] = useState(POPULAR_SHARE * 100)
+  const [grade, setGrade] = useState<Grade>('S')
+  const graded = useMemo(() => ratedBases(rule.classes, grade), [rule.classes, grade])
+  const dropped = useMemo(() => BASE_CLASSES.filter((c) => rule.classes.includes(c.name))
+    .flatMap((c) => c.bases.filter((b) => b.drop >= minDrop).map((b) => b.name)), [rule.classes, minDrop])
+  const popular = useMemo(() => shares ? popularBases(rule.classes, shares, minShare / 100) : [], [rule.classes, shares, minShare])
   // Выбранные на момент открытия списка — наверх. Берём снимок, а не текущий выбор:
   // иначе карточка уезжала бы из-под курсора при каждом клике.
   const [pinned] = useState(() => new Set(rule.bases))
@@ -101,9 +108,11 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
     () =>
       BASE_CLASSES.filter((c) => rule.classes.includes(c.name)).map((c) => ({
         ...c,
-        // Дальше популярные; у остальных сохраняется порядок справочника (по уровню выпадения).
+        // Закреплённые базы остаются сверху, затем сортируем по рейтингу крафта.
         bases: [...c.bases].sort(
-          (a, b) => Number(pinned.has(b.name)) - Number(pinned.has(a.name)) || (shares?.[b.name] ?? 0) - (shares?.[a.name] ?? 0),
+          (a, b) => Number(pinned.has(b.name)) - Number(pinned.has(a.name))
+            || (BASE_RATINGS.get(b.name)?.score ?? -1) - (BASE_RATINGS.get(a.name)?.score ?? -1)
+            || (shares?.[b.name] ?? 0) - (shares?.[a.name] ?? 0),
         ),
       })),
     [rule.classes, shares, pinned],
@@ -142,9 +151,15 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
           {t('rules.minDrop')}
           <input type="number" min={1} max={100} value={minDrop} onChange={(e) => setMinDrop(Number(e.target.value))} />
         </label>
-        <button onClick={() => onChange(classes.flatMap((c) => c.bases.filter((b) => b.drop >= minDrop).map((b) => b.name)))}>
+        <button disabled={!dropped.length} onClick={() => onChange(dropped)}>
           {t('rules.pickByDrop')}
         </button>
+        {classes.some((c) => c.group === 'weapon' || c.group === 'armour') && (
+          <>
+            <GradeSelect grade={grade} onChange={setGrade} />
+            <button disabled={!graded.length} onClick={() => onChange(graded)}>{t('rating.select', { n: graded.length })}</button>
+          </>
+        )}
         {BASE_POPULARITY_ENABLED && (
           <>
             <label className="check">
@@ -160,7 +175,7 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
               />
               %
             </label>
-            <button disabled={!shares} onClick={() => shares && onChange(popularBases(rule.classes, shares, minShare / 100))}>
+            <button disabled={!popular.length} onClick={() => onChange(popular)}>
               {t('rules.pickPopular')}
             </button>
           </>
@@ -203,6 +218,7 @@ function BasePicker({ rule, context, onChange }: { rule: BaseRule; context: Base
               <label key={b.name} className="base-card">
                 <input type="checkbox" checked={selected.has(b.name)} onChange={() => toggleBase(b.name)} />
                 <BaseIcon name={b.name} large />
+                <RatingBadge base={b} />
                 <span className="base-card-name">{name(b.name)}</span>
                 <EnglishName name={b.name} />
                 <span className="count">{describe(b, t)}</span>
@@ -616,6 +632,7 @@ export function BasesView({ config, update, snapshot }: Props) {
   const { t, locale } = useI18n()
   const rates = snapshot?.rates ?? null
   const { popularity, shares, chancing, ready } = usePresetInputs(config, snapshot)
+  const popular = BASE_POPULARITY_ENABLED && shares ? popularRule(shares, t) : null
   const exceptional = useExceptionalScan(config.league)
   const uniques = useMemo(() => uniquesByBase(snapshot?.items ?? []), [snapshot])
   const context: BaseContext = {
@@ -720,13 +737,14 @@ export function BasesView({ config, update, snapshot }: Props) {
         {BASE_POPULARITY_ENABLED && <p className="note">{t('rules.presetsFrozen')}</p>}
       </section>
 
+      <RatingsPanel onAdd={addRule} />
       <ExceptionalPanel config={config} update={update} rates={rates} scan={exceptional.scan} loading={exceptional.loading} />
 
       <section className="panel">
         <h2>{t('rules.add')}</h2>
         <div className="actions">
           {BASE_POPULARITY_ENABLED && (
-            <button disabled={!shares} onClick={() => shares && addRule(popularRule(shares, t))}>
+            <button disabled={!popular} onClick={() => popular && addRule(popular)}>
               {t('template.popular')}
             </button>
           )}
@@ -742,13 +760,12 @@ export function BasesView({ config, update, snapshot }: Props) {
             </button>
           ))}
         </div>
-        <p className="note">
-          {!BASE_POPULARITY_ENABLED && t('rules.popularityUnavailable')}
+        {BASE_POPULARITY_ENABLED && <p className="note">
           {popularity.loading && t('rules.popularityLoading')}
           {popularity.error && <span className="note--error">{t('rules.popularityError', { error: popularity.error })}</span>}
           {popularity.data &&
             t('rules.popularityNote', { n: popularity.data.characters.toLocaleString(locale), share: POPULAR_SHARE * 100 })}
-        </p>
+        </p>}
       </section>
 
       {config.baseRules.length > 0 && (

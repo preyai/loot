@@ -13,7 +13,8 @@ it('переживает отказ обмена при доступных ун�
   vi.stubEnv('DATA_DIR', dir)
   const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now())
   let offline = true
-  vi.stubGlobal('fetch', async (url: string) => {
+  const request = vi.fn(async (url: string) => {
+    if (url.endsWith('/economy/leagues')) return Response.json([{ id: 'Test / id', name: 'Test' }])
     if (url.includes('poe2scout')) return Response.json([])
     if (url.includes('trade2')) return Response.json({ result: [] })
     if (url.includes('/stash/')) {
@@ -23,6 +24,7 @@ it('переживает отказ обмена при доступных ун�
     if (offline) return new Response('', { status: 503 })
     return Response.json({ core: { rates: { exalted: 100, chaos: 10 } }, items: [], lines: [] })
   })
+  vi.stubGlobal('fetch', request)
   try {
     const { getSnapshot } = await import('./market')
     const { readData } = await import('./storage')
@@ -38,6 +40,11 @@ it('переживает отказ обмена при доступных ун�
     expect(completeMarket(recovered)).toBe(true)
     expect(generateFilter(recovered, strict)).toContain('Show # Unique Accessories / A')
     expect(await readData('market-v2/Test.json')).toEqual(recovered)
+    const urls = request.mock.calls.map(([url]) => url)
+    const overviews = urls.filter((url) => url.includes('/overview?'))
+    expect(overviews.length).toBeGreaterThan(0)
+    expect(overviews.every((url) => new URL(url).searchParams.get('league') === 'Test / id')).toBe(true)
+    expect(urls.filter((url) => url.endsWith('/economy/leagues'))).toHaveLength(1)
   } finally {
     now.mockRestore()
     vi.unstubAllEnvs()

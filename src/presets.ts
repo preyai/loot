@@ -1,4 +1,5 @@
 import { BASE_CLASSES, classesOf, classNames, EMPTY_RULE, GEAR_CLASSES, POPULAR_SHARE, popularBases, topBases } from './bases'
+import { ratedBases } from './baseRating'
 import { GEAR_STYLES } from './gearStyles'
 import { keyOf, type T } from './i18n'
 import type { BaseRule, Config, Rarity, Rgba, TierId, TierStyle, Visibility } from './types'
@@ -36,10 +37,14 @@ const quiet = (rarity: Rarity): TierStyle => ({
   icon: null,
 })
 
+export const RECOMMENDED_BASES = [...new Set([...topBases(GEAR_CLASSES), ...ratedBases(GEAR_CLASSES, 'S')])]
+
 /** Кирпичики, из которых собраны наборы. Слои повторяют устройство фильтра NeverSink. */
 function blocks(shares: Record<string, number> | null, t: T) {
-  // Популярность с poe.ninja могла не загрузиться — тогда «хорошими» считаем старшие базы каждого класса.
-  const good = shares ? popularBases(GEAR_CLASSES, shares, POPULAR_SHARE) : topBases(GEAR_CLASSES)
+  // Даже частичный снимок может добавить базы, но не исключить старшие базы других классов.
+  const good = shares
+    ? [...new Set([...RECOMMENDED_BASES, ...popularBases(GEAR_CLASSES, shares, POPULAR_SHARE)])]
+    : RECOMMENDED_BASES
   const onGood = { classes: classesOf(good), bases: good }
   const rule = (name: string, fields: Partial<Draft>): Draft => ({ ...EMPTY_RULE, name, ...fields })
 
@@ -256,7 +261,7 @@ export const RULE_PRESETS: RulePreset[] = [
   },
 ]
 
-export const PRESET_VERSION = 1
+export const PRESET_VERSION = 2
 
 /** Ручные исключения должны проверяться до общих правил и скрытий набора. */
 export function insertRules(rules: BaseRule[], added: BaseRule[]): BaseRule[] {

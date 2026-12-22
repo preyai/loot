@@ -1,7 +1,5 @@
-import { BASE_POPULARITY_ENABLED } from '../src/popularityAvailability'
 // Сбор данных по расписанию: пользователи только читают сохранённое и сами ничего не запускают.
 import { getLeagues, snapshots } from './market'
-import { popularity } from './popularity'
 import { describeError, getTradeJob, scanAgeMs, startExceptionalScan } from './trade'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -27,9 +25,7 @@ async function tick() {
   try {
     const leagues = await trackedLeagues()
     for (const league of leagues) {
-      for (const [title, resource] of [['цены', snapshots], ...(BASE_POPULARITY_ENABLED ? [['популярность баз', popularity] as const] : [])] as const) {
-        await resource.refreshIfStale(league).catch((e: unknown) => console.warn(`Расписание: ${title} «${league}»: ${describeError(e)}`))
-      }
+      await snapshots.refreshIfStale(league).catch((e: unknown) => console.warn(`Расписание: цены «${league}»: ${describeError(e)}`))
     }
 
     // Трейд опрашивается по одной лиге за раз: лимит запросов один на весь сервер.

@@ -3,6 +3,8 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { ratedBases } from './baseRating'
+import { RatingsPanel } from './components/RatingsPanel'
 import { PreviewView } from './components/PreviewView'
 import { DEFAULT_CONFIG } from './defaults'
 import { translator } from './i18n'
@@ -11,7 +13,7 @@ import type { Config, MarketSnapshot } from './types'
 
 const KEY = 'loot-filter-editor:config'
 const t = translator('en')
-const leagues = [{ name: 'A', hardcore: false }, { name: 'B', hardcore: false }]
+const leagues = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
 const market = (league: string) => ({
   league, fetchedAt: new Date().toISOString(), rates: { exalted: 100, chaos: 10 }, failed: [],
   items: [{ name: 'Heavy Belt', section: 'uq-accessories', icon: '', divine: 36, uniques: [{ name: 'Headhunter', divine: 36 }] }],
@@ -132,6 +134,29 @@ it('не заменяет рабочий фильтр повреждённой �
   await act(async () => vi.dynamicImportSettled())
   expect(document.querySelector('main')?.textContent).toContain(t('config.invalid'))
   expect(saved().filterName).toBe('Mine')
+})
+
+it('показывает расчёт и добавляет только выбранные базы без обращения к сети', async () => {
+  const add = vi.fn()
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  await act(async () => root.render(<RatingsPanel onAdd={add} />))
+  const [category, grade] = document.querySelectorAll<HTMLSelectElement>('.ratings select')
+  await select(category, 'Bows')
+  await select(grade, 'A')
+  const details = document.querySelector<HTMLDetailsElement>('.ratings details')!
+  await act(async () => {
+    details.open = true
+    details.dispatchEvent(new Event('toggle'))
+  })
+  expect(details.querySelectorAll('tbody tr')).toHaveLength(ratedBases(['Bows'], 'A').length)
+  expect(details.textContent).toContain('Cavalry Bow')
+  expect(details.textContent).toContain('pDPS')
+  await act(async () => button('.ratings button').click())
+  expect(add).toHaveBeenCalledWith(expect.objectContaining({
+    classes: ['Bows'], bases: expect.arrayContaining(['Fanatic Bow', 'Cavalry Bow']), minItemLevel: 82,
+  }))
+  expect(request).not.toHaveBeenCalled()
 })
 
 it('проверяет введённое свойство в предпросмотре и обновляет результат при снятии опознания', async () => {

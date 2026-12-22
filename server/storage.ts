@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-/** Каталог с собранными данными: цены, популярность баз, результаты опроса трейда. */
+/** Каталог с сохранёнными лигами, ценами и результатами опроса трейда. */
 export const DATA_DIR = path.resolve(process.env.DATA_DIR ?? 'data')
 
 /** Имя файла из ключа (названия лиги): без разделителей пути, какие бы символы ни были в ключе. */
@@ -42,7 +42,7 @@ export interface StoredResource<T> {
 export function storedResource<T extends Stored>(
   name: string,
   ttlMs: number,
-  load: (key: string) => Promise<T>,
+  load: (key: string, previous?: T) => Promise<T>,
   complete: (value: T) => boolean = () => true,
   retryMs = 5 * 60_000,
 ): StoredResource<T> {
@@ -65,7 +65,7 @@ export function storedResource<T extends Stored>(
   const refresh = (key: string) => {
     let pending = inFlight.get(key)
     if (!pending) {
-      pending = load(key)
+      pending = load(key, memory.get(key))
         .then(async (value) => {
           // Неполные данные годятся для первого запуска. Не затираем ими последний полный снимок.
           if (!complete(value)) {
@@ -79,6 +79,11 @@ export function storedResource<T extends Stored>(
           memory.set(key, value)
           await writeData(file(key), value)
           return value
+        })
+        .catch((error) => {
+          // При сбое обновления не повторяем запрос при каждом чтении старого снимка.
+          if (memory.has(key)) retryAt.set(key, Date.now() + retryMs)
+          throw error
         })
         .finally(() => inFlight.delete(key))
       inFlight.set(key, pending)

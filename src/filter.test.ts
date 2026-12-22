@@ -510,11 +510,12 @@ describe('готовые наборы', () => {
     }
   })
 
-  it('«популярные базы» — это базы с долей от 3%, а без данных о популярности — старшие базы', () => {
+  it('к старшим базам добавляются базы с долей от 3%, даже если данные есть только по части классов', () => {
     const balanced = RULE_PRESETS.find((p) => p.id === 'balanced')!
     const popular = balanced.make(shares, t).find((r) => r.name.startsWith('Заготовки'))!
-    expect(popular.bases).toEqual(['Obliterator Bow', 'Vile Robe'])
-    expect(popular.classes).toEqual(['Bows', 'Body Armours'])
+    expect(popular.bases).toEqual(expect.arrayContaining(['Obliterator Bow', 'Vile Robe', ...topBases(GEAR_CLASSES)]))
+    expect(popular.bases).not.toContain('Crude Bow')
+    expect(popular.classes).toEqual(GEAR_CLASSES)
     const fallback = balanced.make(null, t).find((r) => r.name.startsWith('Заготовки'))!
     expect(fallback.bases).toContain('Fanatic Bow')
   })
@@ -1023,8 +1024,8 @@ describe('совместимость с Conquerors of Wraeclast (1.0)', () => {
 
   it('заменяет недоступную сохранённую лигу, но не сбрасывает действующий выбор', () => {
     const leagues = [
-      { name: 'Conquerors of Wraeclast', hardcore: false },
-      { name: 'Standard', hardcore: false },
+      { id: 'current', name: 'Conquerors of Wraeclast' },
+      { id: 'standard', name: 'Standard' },
     ]
     expect(availableLeague('Standard', leagues)).toBe('Standard')
     expect(availableLeague('Return of the Ancients', leagues)).toBe('Conquerors of Wraeclast')

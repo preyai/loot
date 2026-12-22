@@ -118,8 +118,9 @@ export interface ExceptionalScan {
 }
 
 export interface League {
+  /** Идентификатор для запросов к экономике poe.ninja. В фильтре и на трейде остаётся имя. */
+  id: string
   name: string
-  hardcore: boolean
 }
 
 /** Валюта, в которой задаются пороги и показываются цены. */

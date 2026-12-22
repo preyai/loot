@@ -54,7 +54,10 @@ const EXCHANGE_TYPES = [
 ]
 // Не уники из раздела предметов: в справочнике валют трейда их нет, название — базовый тип.
 const BASE_TYPES = ['PrecursorTablets']
-const [{ name: league }] = (await get(`${NINJA}/data/index-state`)).economyLeagues
+const leagues = await get(`${NINJA}/economy/leagues`)
+const current = Array.isArray(leagues) && leagues[0]
+if (typeof current?.id !== 'string' || !current.id.trim()) throw new Error('Нет текущей лиги poe.ninja')
+const league = current.id.trim()
 const marketNames = new Set()
 for (const type of EXCHANGE_TYPES) {
   const overview = await get(`${NINJA}/economy/exchange/current/overview?league=${encodeURIComponent(league)}&type=${type}`)

@@ -2546,3 +2546,70 @@ button.link-button:hover:not(:disabled) {
 .price-chip--unique .price-chip-value {
   border-left-color: rgba(175, 96, 37, 0.4);
 }
+
+/* Рейтинг крафта показан отдельно от цены и рыночного тира. */
+.ratings summary {
+  margin-top: 12px;
+  color: var(--gold);
+  cursor: pointer;
+}
+
+.ratings-scroll {
+  overflow: auto;
+  max-height: 48vh;
+  border: 1px solid var(--line);
+}
+
+.ratings table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.ratings th,
+.ratings td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: normal;
+}
+
+.ratings thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel-2);
+  color: var(--gold-bright);
+}
+
+.ratings small {
+  display: block;
+  color: var(--muted);
+}
+
+.ratings td b {
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.rating-badge {
+  --grade: #beb5a4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--grade);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rating-badge[data-grade='S'] { --grade: #ffe192; }
+.rating-badge[data-grade='A'] { --grade: #9adecb; }
+.rating-badge[data-grade='B'] { --grade: #a4c4ef; }
+
+.rating-badge strong {
+  min-width: 20px;
+  line-height: 18px;
+  border: 1px solid currentColor;
+  text-align: center;
+  background: var(--inset);
+}

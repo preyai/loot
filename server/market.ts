@@ -84,11 +84,38 @@ async function getJson<T>(url: string): Promise<T> {
 
 const LEAGUES_TTL_MS = 60 * 60 * 1000
 
-const leagueList = storedResource('leagues', LEAGUES_TTL_MS, async () => {
-  const state = await getJson<{ economyLeagues: { name: string; hardcore: boolean }[] }>(`${API}/data/index-state`)
-  const leagues: League[] = state.economyLeagues.map(({ name, hardcore }) => ({ name, hardcore }))
-  return { fetchedAt: new Date().toISOString(), leagues }
-})
+interface LeagueList {
+  fetchedAt: string
+  leagues: League[]
+  etag?: string
+}
+
+/** Первой идёт текущая лига. Пустой или неоднозначный ответ не должен заменить рабочий список. */
+export function parseLeagues(data: unknown): League[] {
+  if (!Array.isArray(data) || !data.length) throw new Error('Пустой список лиг poe.ninja')
+  const ids = new Set<string>()
+  const names = new Set<string>()
+  return data.map((entry) => {
+    const id = typeof entry?.id === 'string' ? entry.id.trim() : ''
+    const name = typeof entry?.name === 'string' ? entry.name.trim() : ''
+    if (!id || !name || ids.has(id) || names.has(name)) throw new Error('Некорректный список лиг poe.ninja')
+    ids.add(id)
+    names.add(name)
+    return { id, name }
+  })
+}
+
+async function loadLeagues(_key: string, previous?: LeagueList): Promise<LeagueList> {
+  const headers = previous?.etag ? { ...HEADERS, 'If-None-Match': previous.etag } : HEADERS
+  const res = await fetch(`${API}/economy/leagues`, { headers, signal: AbortSignal.timeout(20_000) })
+  const fetchedAt = new Date().toISOString()
+  if (res.status === 304 && previous) return { ...previous, fetchedAt }
+  if (!res.ok) throw new Error(`poe.ninja ответил ${res.status} при загрузке лиг`)
+  return { fetchedAt, leagues: parseLeagues(await res.json()), etag: res.headers.get('etag') ?? undefined }
+}
+
+// Старые снимки содержали только названия, без id.
+const leagueList = storedResource('leagues-v2', LEAGUES_TTL_MS, loadLeagues)
 
 export async function getLeagues(): Promise<League[]> {
   return (await leagueList.get('all')).leagues
@@ -210,12 +237,14 @@ async function fillMissingIcons(items: MarketItem[]): Promise<void> {
 }
 
 async function loadSnapshot(league: string): Promise<MarketSnapshot> {
+  const current = (await getLeagues()).find((entry) => entry.name === league)
+  if (!current) throw new Error(`Нет данных экономики для лиги «${league}»`)
   const load = (section: Section) => {
     const path = section.unique || section.bases ? 'stash/current/item' : 'exchange/current'
     return Promise.all(
       section.ninja.map((type) =>
         getJson<ExchangeOverview & UniqueOverview>(
-          `${API}/economy/${path}/overview?league=${encodeURIComponent(league)}&type=${type}`,
+          `${API}/economy/${path}/overview?league=${encodeURIComponent(current.id)}&type=${type}`,
         ),
       ),
     )

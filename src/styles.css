@@ -1,6 +1,7 @@
 @import './fonts/fonts.css';
 @import './shell.css';
 @import './start.css';
+@import './rules.css';
 
 /* Список предметов */
 
@@ -440,10 +441,6 @@
 
 /* Правила баз */
 
-.rule--off > :not(header) {
-  opacity: 0.4;
-}
-
 /* Ручка перетаскивания правила */
 .rule-grip {
   padding: 2px 4px;
@@ -544,49 +541,6 @@ fieldset.plain {
 
 fieldset.plain:disabled {
   opacity: 0.55;
-}
-
-.rule--off .rule-summary {
-  opacity: 0.55;
-}
-
-.rule header,
-.rule-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 10px;
-}
-
-.rule header .actions {
-  margin-left: auto;
-}
-
-.rule-summary {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 200px;
-}
-
-.rule-summary strong {
-  color: var(--text);
-  font-size: 15px;
-  font-weight: 570;
-}
-
-.rule:not(:has(.rule-row)) {
-  padding-top: 10px;
-  padding-bottom: 10px;
-}
-
-.rule:not(:has(.rule-row)) header {
-  margin-bottom: 0;
-}
-
-.rule header .ground {
-  min-height: 30px;
 }
 
 .rules-actions {
@@ -892,82 +846,6 @@ label.button-like:hover {
   color: var(--gold-dim);
 }
 
-.rule-name {
-  flex: 1;
-  min-width: 180px;
-  font-weight: 600;
-}
-
-.rule-row .ground {
-  flex: 1;
-  min-width: 160px;
-}
-
-.chips {
-  gap: 6px;
-}
-
-.chip,
-.chip-group {
-  padding: 3px 10px;
-  font-size: 13px;
-}
-
-.chip {
-  border-color: var(--line);
-  background: var(--inset);
-  box-shadow: none;
-  color: var(--muted);
-}
-
-.chip-group {
-  width: 92px;
-  border-color: transparent;
-  background: none;
-  box-shadow: none;
-  color: var(--gold-dim);
-  font-family: var(--font-display);
-  letter-spacing: 0.06em;
-  text-align: left;
-}
-
-.chip[aria-pressed='true'] {
-  border-color: var(--gold);
-  background: var(--tint);
-  color: var(--gold-bright);
-}
-
-.rule summary {
-  color: var(--gold);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.rule summary .count { margin-left: 12px }
-.rule details[open] > summary { margin-bottom: 12px }
-.rule-classes { padding-block: 14px; border-top: 1px solid var(--line) }
-.rule-row:has(.mods-field) { margin-bottom: 16px }
-.rule:has(.rule-row) header { border-bottom: 1px solid var(--line); margin-bottom: 16px; padding-bottom: 14px }
-.rule .rule-style { margin-block: 14px }
-.rule .rule-row:not(.chips) { gap: 12px 20px; margin-bottom: 14px }
-.rule .rule-row input[type='number'] { width: 76px }
-.rule .rule-row .check { font-size: 13px }
-
-.base-picker {
-  margin-top: 10px;
-}
-
-.base-picker fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr));
-  gap: 10px;
-  margin: 10px 0 0;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--inset);
-}
-
 .share {
   color: var(--gold);
   font-size: 12px;
@@ -1013,14 +891,6 @@ label.button-like:hover {
 .base-tabs + .note + fieldset {
   margin-top: 0;
   border-top: 0;
-}
-
-.base-picker legend {
-  padding: 0 8px;
-  color: var(--gold-dim);
-  font-family: var(--font-display);
-  font-size: 15px;
-  letter-spacing: 0.05em;
 }
 
 /* Экспорт */
@@ -1101,14 +971,6 @@ label.button-like:hover {
   .item .ground .stack { margin: 0 }
   .item .price { font-size: 13px }
   .item .item-stack, .item .item-style { margin-left: 0 }
-  .rule header { gap: 8px }
-  .rule header .actions { margin: 0 }
-  .rule header .actions button { padding: 8px 11px }
-  .rule header .ground { max-width: 100% }
-  .rule-summary { flex-basis: calc(100% - 112px); min-width: 132px; overflow-wrap: anywhere }
-  .rule-tools { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)) }
-  .rule-tools button { font-size: 13px; padding: 8px }
-  .base-picker fieldset { min-width: 0 }
   .share-link, .visibility label, .thresholds label { flex-wrap: wrap }
   .field input[type='range'] { min-width: 42px }
   .preview-ground { padding-inline: 10px }
@@ -1136,11 +998,6 @@ label.button-like:hover {
 
 fieldset.visibility, fieldset.thresholds { min-width: 0 }
 .ground:not(.preview-ground) .item-label { max-width: 100%; white-space: normal; overflow-wrap: anywhere }
-.rule header .ground { max-width: 100% }
-.rule header .actions { gap: 6px }
-.rule header .actions button { font-size: 13px }
-.rule header .actions button[title] { padding-inline: 10px; background: transparent }
-.rule-grip { color: var(--muted) }
 .tier-group h2 { font-size: 16px }
 .panel .note + .actions, .panel .note + .check { margin-top: 12px }
 .panel .thresholds { margin-top: 16px }
@@ -1152,69 +1009,6 @@ fieldset.visibility, fieldset.thresholds { min-width: 0 }
     animation: none !important;
     scroll-behavior: auto !important;
   }
-}
-
-/* Иконки баз */
-
-.base-icon {
-  flex: none;
-  width: 78px;
-  height: 78px;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
-}
-
-/* Карточка базы: вся карточка — одна большая галочка. */
-.base-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 10px 8px 8px;
-  border: 1px solid var(--line);
-  background: var(--inset);
-  border-radius: 9px;
-  cursor: pointer;
-  text-align: center;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-
-.base-card:hover {
-  border-color: var(--bronze);
-}
-
-.base-card:has(input:checked) {
-  border-color: var(--gold);
-  background: var(--tint);
-}
-
-.base-card input {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  margin: 0;
-}
-
-.base-card-name {
-  color: var(--text);
-  font-family: var(--font-item);
-  font-size: 15px;
-  line-height: 1.2;
-}
-
-.base-card:has(input:checked) .base-card-name {
-  color: var(--gold-bright);
-}
-
-.base-card-links {
-  display: flex;
-  gap: 12px;
-  margin-top: auto;
-  padding-top: 4px;
-  font-size: 12px;
 }
 
 /* Кнопка прослушивания звука */
@@ -1653,16 +1447,6 @@ fieldset.thresholds:disabled {
 }
 
 /* Правила баз: фильтр по классу и предупреждения о конфликтах. */
-.rule-tools, .rule-filter {
-  margin-bottom: 18px;
-}
-
-.rule-tools button[aria-expanded='true'] {
-  color: var(--gold);
-  border-color: var(--gold-dim);
-  background: var(--tint);
-}
-
 .rule-filter-warn {
   color: #f0a24a;
 }
